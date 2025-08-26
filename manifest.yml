@@ -1,0 +1,44 @@
+modules:
+  jira:globalPage:
+    - key: test-jrs-hello-world-page
+      resource: main
+      resolver:
+        function: resolver
+      title: test-jrs
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: static/hello-world/dist
+    tunnel:
+      port: 5173
+app:
+  runtime:
+    name: nodejs22.x
+    memoryMB: 256
+    architecture: arm64
+  id: ari:cloud:ecosystem::app/2a401c01-b211-4b4e-84cb-4b6961535b30
+permissions:
+  scopes:
+    - read:jira-work
+    - write:jira-work
+    - read:jira-user
+    - read:board-scope:jira-software
+    - write:board-scope:jira-software
+    - read:project:jira
+    - manage:jira-project
+    - read:sprint:jira-software
+    - write:sprint:jira-software
+    - read:epic:jira-software
+    - write:epic:jira-software
+    - read:issue.property:jira
+    - write:issue.property:jira
+    - read:issue-details:jira
+    - read:jql:jira
+  external:
+    images:
+      - '*.atlassian-cdn.com'
+  content:
+    styles:
+      - 'unsafe-inline'
