@@ -117,6 +117,7 @@ const AgileBoard: React.FC<AgileBoardProps> = ({ initialData }) => {
   const [projects, setProjects] = useState<{ id: string; name: string }[]>([]);
   const [boards, setBoards] = useState<{ id: string; name: string }[]>([]);
   const [isLoadingData, setIsLoadingData] = useState(false);
+  const [pendingApiCalls, setPendingApiCalls] = useState<Set<string>>(new Set());
 
   const transformJiraDataToBoardData = useCallback((epics: JiraEpic[], sprints: JiraSprint[], backlogIssues: JiraIssue[]): BoardData => {
     console.log('Transforming data - epics:', epics, 'sprints:', sprints, 'backlogIssues:', backlogIssues);
@@ -156,8 +157,10 @@ const AgileBoard: React.FC<AgileBoardProps> = ({ initialData }) => {
       stories: [] // Will be populated from sprint issues
     }));
 
-    // Transform sprints with their issues
-    const transformedSprints: Sprint[] = (sprints || []).map(sprint => {
+    // Transform sprints with their issues (filter out closed sprints)
+    const transformedSprints: Sprint[] = (sprints || [])
+      .filter((sprint: JiraSprint) => sprint.state !== 'closed' && sprint.state !== 'CLOSED')
+      .map(sprint => {
       const sprintIssues: Story[] = (sprint.issues || [])
         .filter((issue: JiraIssue) => issue.fields.issuetype.name !== 'Epic')
         .filter((issue: JiraIssue) => issue.fields.parent?.key) // Only include stories that have an epic
@@ -315,6 +318,19 @@ const AgileBoard: React.FC<AgileBoardProps> = ({ initialData }) => {
   };
 
   const handleStoryDrop = async (storyId: string, targetSprintId: string, targetFeatureId?: string, insertIndex?: number) => {
+    console.log('handleStoryDrop called:', { storyId, targetSprintId, targetFeatureId, insertIndex });
+    
+    // Create a unique key for this operation to prevent duplicate calls
+    const operationKey = `${storyId}-${targetSprintId}-${targetFeatureId || 'none'}`;
+    
+    if (pendingApiCalls.has(operationKey)) {
+      console.log('Ignoring duplicate API call for:', operationKey);
+      return; // Ignore duplicate calls
+    }
+    
+    // Add to pending calls
+    setPendingApiCalls(prev => new Set(prev).add(operationKey));
+    
     setBoardData(prev => {
       const newData = { ...prev };
       // ...existing code...
@@ -350,13 +366,27 @@ const AgileBoard: React.FC<AgileBoardProps> = ({ initialData }) => {
             targetSprint.stories.push(storyToMove);
           }
         }
-        // --- JIRA API: Move issue to sprint and/or epic ---
-        moveIssuesToSprint(targetSprintId, [storyId]);
-        if (targetFeatureId) {
-          changeIssueEpic(storyId, targetFeatureId);
-        }
-        // Optionally update issue fields
-        updateIssue(storyId, { sprintId: targetSprintId });
+        // --- JIRA API: Single call to update issue with sprint and epic ---
+        Promise.all([
+          moveIssuesToSprint(targetSprintId, [storyId]).then(() => console.log('moveIssuesToSprint completed for:', storyId)),
+          targetFeatureId ? changeIssueEpic(storyId, targetFeatureId).then(() => console.log('changeIssueEpic completed for:', storyId)) : Promise.resolve()
+        ]).catch(error => {
+          console.error('Error updating story:', error);
+        }).finally(() => {
+          // Remove from pending calls after completion
+          setPendingApiCalls(prev => {
+            const newSet = new Set(prev);
+            newSet.delete(operationKey);
+            return newSet;
+          });
+        });
+      } else {
+        // Remove from pending calls if story not found
+        setPendingApiCalls(prev => {
+          const newSet = new Set(prev);
+          newSet.delete(operationKey);
+          return newSet;
+        });
       }
       return newData;
     });
@@ -381,13 +411,15 @@ const AgileBoard: React.FC<AgileBoardProps> = ({ initialData }) => {
           storyToMove.featureId = targetFeatureId;
         }
         newData.backlogStories.push(storyToMove);
-        // --- JIRA API: Remove from sprint, optionally move to epic ---
-        updateIssue(storyId, { sprintId: null });
-        if (targetFeatureId) {
-          changeIssueEpic(storyId, targetFeatureId);
-        } else {
-          changeIssueEpic(storyId, null); // Remove from epic if no target feature
-        }
+        // --- JIRA API: Update issue to remove from sprint and optionally change epic ---
+        Promise.all([
+          updateIssue(storyId, { customfield_10020: null }),
+          targetFeatureId 
+            ? changeIssueEpic(storyId, targetFeatureId)
+            : changeIssueEpic(storyId, null) // Remove from epic if no target feature
+        ]).catch(error => {
+          console.error('Error updating backlog story:', error);
+        });
       }
       return newData;
     });
@@ -422,6 +454,8 @@ const AgileBoard: React.FC<AgileBoardProps> = ({ initialData }) => {
   };
 
   const handleStoryToFeatureDrop = async (storyId: string, targetFeatureId: string) => {
+    console.log('handleStoryToFeatureDrop called:', { storyId, targetFeatureId });
+    
     setBoardData(prev => {
       const newData = { ...prev };
       
@@ -447,13 +481,17 @@ const AgileBoard: React.FC<AgileBoardProps> = ({ initialData }) => {
         }
       }
 
-      if (storyFound) {
-        // Make API call to update in JIRA
-        changeIssueEpic(storyId, targetFeatureId);
-      }
-
       return newData;
     });
+
+    // Make only one API call to update the parent epic in JIRA
+    try {
+      console.log('Making changeIssueEpic API call for:', storyId, 'to epic:', targetFeatureId);
+      await changeIssueEpic(storyId, targetFeatureId);
+      console.log('changeIssueEpic API call completed for:', storyId);
+    } catch (error) {
+      console.error('Error updating story parent:', error);
+    }
   };
 
   const handleFeatureReorder = (draggedFeatureId: string, targetIndex: number) => {
@@ -530,6 +568,15 @@ const AgileBoard: React.FC<AgileBoardProps> = ({ initialData }) => {
           <button onClick={addNewSprint} className="add-button">
             + Add Sprint
           </button>
+          {selectedBoard && (
+            <button 
+              onClick={() => loadBoardData(selectedBoard)} 
+              className="add-button"
+              disabled={isLoadingData}
+            >
+              {isLoadingData ? 'Loading...' : '🔄 Refresh'}
+            </button>
+          )}
         </div>
       </div>
       {/* Project and Board Selection */}

@@ -46,6 +46,7 @@ const FeatureColumn: React.FC<FeatureColumnProps> = ({
 
   const handleDrop = (e: React.DragEvent, dropIndex?: number) => {
     e.preventDefault();
+    e.stopPropagation(); // Prevent event bubbling to parent sprint swimlane
     setIsDragOver(false);
     setDragOverIndex(null);
     
@@ -71,14 +72,20 @@ const FeatureColumn: React.FC<FeatureColumnProps> = ({
       className={`feature-column ${isDragOver ? 'drag-over' : ''}`}
       onDragOver={(e) => handleDragOver(e)}
       onDragLeave={handleDragLeave}
-      onDrop={(e) => handleDrop(e)}
+      onDrop={(e) => {
+        e.stopPropagation(); // Prevent bubbling
+        handleDrop(e);
+      }}
     >
       {stories.map((story, index) => (
         <div key={story.id}>
           <div 
             className="drop-zone"
             onDragOver={(e) => handleDragOver(e, index)}
-            onDrop={(e) => handleDrop(e, index)}
+            onDrop={(e) => {
+              e.stopPropagation(); // Prevent bubbling
+              handleDrop(e, index);
+            }}
             style={getDropIndicatorStyle(index)}
           />
           <WorkItemCard
@@ -97,7 +104,10 @@ const FeatureColumn: React.FC<FeatureColumnProps> = ({
       <div 
         className="drop-zone drop-zone-end"
         onDragOver={(e) => handleDragOver(e, stories.length)}
-        onDrop={(e) => handleDrop(e, stories.length)}
+        onDrop={(e) => {
+          e.stopPropagation(); // Prevent bubbling
+          handleDrop(e, stories.length);
+        }}
         style={getDropIndicatorStyle(stories.length)}
       />
       {stories.length === 0 && (

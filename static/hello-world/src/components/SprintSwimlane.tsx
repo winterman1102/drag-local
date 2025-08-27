@@ -17,14 +17,18 @@ const SprintSwimlane: React.FC<SprintSwimlaneProps> = ({
   onStoryDrop,
   onStoryClick
 }) => {
-  const handleDragOver = (e: React.DragEvent) => {
+  const handleUnalignedDragOver = (e: React.DragEvent) => {
     e.preventDefault();
   };
 
-  const handleDrop = (e: React.DragEvent) => {
+  const handleUnalignedDrop = (e: React.DragEvent) => {
     e.preventDefault();
-    const storyId = e.dataTransfer.getData('text/plain');
+    e.stopPropagation();
+    
+    const storyId = e.dataTransfer.getData('text/plain') || 
+                   e.dataTransfer.getData('application/story-id');
     if (onStoryDrop && storyId) {
+      // Drop on unaligned section - no specific feature
       onStoryDrop(storyId, sprint.id);
     }
   };
@@ -52,8 +56,8 @@ const SprintSwimlane: React.FC<SprintSwimlaneProps> = ({
       
       <div 
         className="sprint-content"
-        onDragOver={handleDragOver}
-        onDrop={handleDrop}
+        // Remove general drop handlers from sprint content
+        // Let individual feature columns handle their own drops
       >
         {features.map(feature => (
           <FeatureColumn
@@ -67,7 +71,11 @@ const SprintSwimlane: React.FC<SprintSwimlaneProps> = ({
         ))}
         {/* Column for unaligned stories */}
         {getUnalignedStories().length > 0 && (
-          <div className="feature-column">
+          <div 
+            className="feature-column"
+            onDragOver={handleUnalignedDragOver}
+            onDrop={handleUnalignedDrop}
+          >
             <div className="column-header">Unaligned</div>
             {getUnalignedStories().map(story => (
               <WorkItemCard
