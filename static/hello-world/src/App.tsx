@@ -3,6 +3,7 @@ import { DragAndDrop } from '@progress/kendo-react-common';
 import { DropDownList } from '@progress/kendo-react-dropdowns';
 import { DroppableBox } from './components/DroppableBox';
 import { DraggableBox } from './components/DraggableBox';
+import { BoardDataLoader, RefreshButton } from './components/loaders';
 import { getProjects, getBoards, getSprints, getEpics, getSprintIssues, getEpicIssues, moveIssuesToSprint, changeIssueEpic, rankIssues } from './api/jira';
 import { flagService } from './services/flagService';
 
@@ -36,7 +37,7 @@ const App = () => {
     const [projects, setProjects] = useState<any[]>([]);
     const [boards, setBoards] = useState<any[]>([]);
     const [sprints, setSprints] = useState<any[]>([]);
-    const [loading, setLoading] = useState({ projects: false, boards: false });
+    const [loading, setLoading] = useState({ projects: false, boards: false, boardData: false });
 
     // Fetch projects on component mount
     useEffect(() => {
@@ -253,6 +254,7 @@ const App = () => {
                 return;
             }
 
+            setLoading(prev => ({ ...prev, boardData: true }));
             try {
                 console.log('Loading Jira data for board:', selectedBoard.id);
                 
@@ -406,6 +408,8 @@ const App = () => {
                 console.error('Error loading Jira data:', error);
                 flagService.showJiraOperation(false, 'load-data', 'Failed to load Jira data. Please check your connection and try again.');
                 // Keep existing data on error
+            } finally {
+                setLoading(prev => ({ ...prev, boardData: false }));
             }
     }, [selectedBoard, getIssueColor]);
 
@@ -771,25 +775,15 @@ const App = () => {
                             style={{ width: '200px' }}
                         />
                         {selectedBoard && (
-                            <button
-                                style={{
-                                    marginLeft: '4px',
-                                    padding: '4px 10px',
-                                    borderRadius: '4px',
-                                    border: '1px solid #ccc',
-                                    background: '#f5f5f5',
-                                    cursor: 'pointer',
-                                    fontSize: '13px',
-                                    fontWeight: 500
-                                }}
-                                title="Refresh board data"
+                            <RefreshButton
                                 onClick={() => {
-                                    // Call the same data loading function
-                                    loadJiraData();
+                                    if (!loading.boardData) {
+                                        loadJiraData();
+                                    }
                                 }}
-                            >
-                                &#x21bb; Refresh
-                            </button>
+                                isLoading={loading.boardData}
+                                disabled={loading.boardData}
+                            />
                         )}
                     </div>
                 </div>
@@ -807,6 +801,12 @@ const App = () => {
                 )}
             </div>
             
+            <BoardDataLoader 
+                isLoading={selectedProject && selectedBoard && loading.boardData} 
+                message="Loading board data..."
+            />
+            
+            {selectedProject && selectedBoard && !loading.boardData && (
             <DragAndDrop>
                 <div style={{ overflowX: 'auto', paddingBottom: '20px' }}>
                     {/* Group Headers */}
@@ -946,6 +946,7 @@ const App = () => {
                     ))}
                 </div>
             </DragAndDrop>
+            )}
         </div>
     );
 };
