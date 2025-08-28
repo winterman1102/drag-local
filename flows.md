@@ -140,6 +140,34 @@ User Action → Optimistic UI Update → API Call → Success/Error Handling
 - **Function**: `loadJiraData()`
 - **Behavior**: Re-fetches all board data without changing project/board selection
 
+## User Feedback & Error Handling
+
+### Flag Service Integration
+The application uses Atlassian Forge `showFlag` API for user notifications:
+
+#### Success Notifications:
+- **Data Loading**: Success flag when Jira data loads successfully
+- **Issue Movement**: Success flag when issues are moved to different epics/sprints
+- **Epic Updates**: Success flag when issue epic associations are updated
+
+#### Error Notifications:
+- **API Failures**: Error flags with specific messages for different failure scenarios
+- **Connection Issues**: Error flags when unable to connect to Jira API
+- **Operation Failures**: Error flags for failed drag-and-drop operations
+- **Retry Actions**: Some error flags include retry buttons for failed operations
+
+#### Flag Types:
+- **Success**: Auto-dismiss after 8 seconds, green appearance
+- **Error**: Manual dismiss required, red appearance with detailed error messages
+- **Info**: Auto-dismiss, blue appearance for general information
+- **Warning**: Manual dismiss, yellow appearance for warnings
+- **Loading**: Manual dismiss, shows loading state for long operations
+
+### Service Architecture:
+- **FlagService**: Singleton service for centralized flag management
+- **useFlag Hook**: React hook for easy flag usage in components
+- **Operation Types**: Predefined messages for common Jira operations
+
 ## Color Coding
 - **Epic Colors**: Predefined palette of 8 colors cycling through epics
 - **Issue Colors**: Based on Jira status:

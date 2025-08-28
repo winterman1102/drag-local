@@ -4,6 +4,7 @@ import { DropDownList } from '@progress/kendo-react-dropdowns';
 import { DroppableBox } from './components/DroppableBox';
 import { DraggableBox } from './components/DraggableBox';
 import { getProjects, getBoards, getSprints, getEpics, getSprintIssues, getEpicIssues, moveIssuesToSprint, changeIssueEpic, rankIssues } from './api/jira';
+import { flagService } from './services/flagService';
 
 interface BoxItem {
   id: string;
@@ -57,6 +58,7 @@ const App = () => {
                 );
             } catch (error) {
                 console.error('Error fetching projects:', error);
+                flagService.showJiraOperation(false, 'load-data', 'Failed to load projects. Please check your connection and try again.');
                 setProjects([]);
             } finally {
                 setLoading(prev => ({ ...prev, projects: false }));
@@ -87,6 +89,7 @@ const App = () => {
                 })));
             } catch (error) {
                 console.error('Error fetching boards:', error);
+                flagService.showJiraOperation(false, 'load-data', 'Failed to load boards for the selected project. Please try again.');
                 setBoards([]);
             } finally {
                 setLoading(prev => ({ ...prev, boards: false }));
@@ -117,9 +120,13 @@ const App = () => {
             
             apiCalls.push(
                 changeIssueEpic(issueId, epicKey)
-                    .then(() => console.log(`Successfully moved issue ${issueId} to epic ${epicKey || 'null'}`))
+                    .then(() => {
+                        console.log(`Successfully moved issue ${issueId} to epic ${epicKey || 'null'}`);
+                        flagService.showJiraOperation(true, 'update-epic', `Issue successfully moved to ${epicKey ? 'epic' : 'no epic'}`);
+                    })
                     .catch((error: any) => {
                         console.error(`Failed to move issue ${issueId} to epic ${epicKey}:`, error);
+                        flagService.showJiraOperation(false, 'update-epic', `Failed to move issue to ${epicKey ? 'epic' : 'no epic'}. Please try again.`);
                         throw error;
                     })
             );
@@ -131,9 +138,13 @@ const App = () => {
             console.log(`Moving issue ${issueId} to sprint ${targetSprintId}`);
             apiCalls.push(
                 moveIssuesToSprint(targetSprintId, [issueId])
-                    .then(() => console.log(`Successfully moved issue ${issueId} to sprint ${targetSprintId}`))
+                    .then(() => {
+                        console.log(`Successfully moved issue ${issueId} to sprint ${targetSprintId}`);
+                        flagService.showJiraOperation(true, 'move-issue', 'Issue successfully moved to sprint');
+                    })
                     .catch((error) => {
                         console.error(`Failed to move issue ${issueId} to sprint ${targetSprintId}:`, error);
+                        flagService.showJiraOperation(false, 'move-issue', 'Failed to move issue to sprint. Please try again.');
                         throw error;
                     })
             );
@@ -143,8 +154,10 @@ const App = () => {
             try {
                 await Promise.all(apiCalls);
                 console.log(`Successfully updated issue ${issueId} location`);
+                // Don't show a general success message here as specific operations already show their own messages
             } catch (apiError) {
                 console.error('Jira API error:', apiError);
+                // Individual operations already show their error messages, so we can just log the overall error
                 throw apiError;
             }
         }
@@ -382,13 +395,16 @@ const App = () => {
                         });
                     } catch (error) {
                         console.error('Error fetching backlog issues:', error);
+                        flagService.showJiraOperation(false, 'load-data', 'Failed to load some backlog issues.');
                     }
                 }
 
                 setBoxes(allIssues);
+                flagService.showJiraOperation(true, 'load-data', 'Jira data loaded successfully');
                 
             } catch (error) {
                 console.error('Error loading Jira data:', error);
+                flagService.showJiraOperation(false, 'load-data', 'Failed to load Jira data. Please check your connection and try again.');
                 // Keep existing data on error
             }
     }, [selectedBoard, getIssueColor]);
