@@ -4,6 +4,7 @@ import { DropDownList } from '@progress/kendo-react-dropdowns';
 import { DroppableBox } from './components/DroppableBox';
 import { DraggableBox } from './components/DraggableBox';
 import { BoardDataLoader, RefreshButton } from './components/loaders';
+import { EpicHeader, SprintHeader } from './components/table-headers';
 import { getProjects, getBoards, getSprints, getEpics, getSprintIssues, getEpicIssues, moveIssuesToSprint, changeIssueEpic, rankIssues } from './api/jira';
 import { flagService } from './services/flagService';
 
@@ -787,18 +788,6 @@ const App = () => {
                         )}
                     </div>
                 </div>
-                
-                {selectedProject && selectedBoard && (
-                    <div style={{ 
-                        padding: '8px 12px', 
-                        backgroundColor: '#e8f5e8', 
-                        borderRadius: '4px',
-                        fontSize: '14px',
-                        color: '#2e7d33'
-                    }}>
-                        Working with: <strong>{selectedProject.name}</strong> - <strong>{selectedBoard.name}</strong>
-                    </div>
-                )}
             </div>
             
             <BoardDataLoader 
@@ -809,7 +798,11 @@ const App = () => {
             {selectedProject && selectedBoard && !loading.boardData && (
             <DragAndDrop>
                 <div style={{ overflowX: 'auto', paddingBottom: '20px' }}>
-                    {/* Group Headers */}
+                    {/* Epic Headers */}
+                    <EpicHeader 
+                        selectedProject={selectedProject} 
+                        selectedBoard={selectedBoard} 
+                    />
                     <div style={{ display: 'flex', flexDirection: 'row', gap: '1px', marginBottom: '16px' }}>
                         {horizontalBoxes.map((group) => (
                             <div 
@@ -818,7 +811,11 @@ const App = () => {
                                     minWidth: '220px', 
                                     width: '220px',
                                     display: 'flex', 
-                                    justifyContent: 'center'
+                                    justifyContent: 'center',
+                                    border: '1px solid #f0f0f0',
+                                    borderRadius: '8px',
+                                    backgroundColor: `${group.color}20`,
+                                    boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
                                 }}
                             >
                                 <DroppableBox 
@@ -854,21 +851,7 @@ const App = () => {
                     {/* Dynamic Swimlanes */}
                     {sprints.map((sprint, sprintIndex) => (
                         <React.Fragment key={`swimlane-${sprintIndex}`}>
-                            <div style={{
-                                backgroundColor: '#f5f5f5',
-                                padding: '8px 16px',
-                                margin: '20px 0 10px',
-                                borderRadius: '4px',
-                                color: '#666',
-                                fontSize: '14px',
-                                fontWeight: 600,
-                                display: 'flex',
-                                alignItems: 'center',
-                                width: '100%',
-                                boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                            }}>
-                                {sprint.name}
-                            </div>
+                            <SprintHeader sprintName={sprint.name} />
                             <div style={{ display: 'flex', flexDirection: 'row', gap: '1px' }}>
                                 {horizontalBoxes.map((group) => {
                                     const groupBoxes = boxes.filter(box => box.groupId === group.id);
