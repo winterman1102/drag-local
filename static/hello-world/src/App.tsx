@@ -426,49 +426,10 @@ const App = () => {
                     return;
                 }
 
-                // Call Jira APIs for epic and sprint changes
-                try {
-                    await updateJiraIssueLocation(draggedBoxId, draggedBox, targetGroupId, targetSwimlane);
+                // Store original state for potential rollback
+                const originalBox = { ...draggedBox };
 
-                    // Update rank/position if needed
-                    if (position !== undefined) {
-                        try {
-                            // Find issues in the target group and swimlane for ranking context
-                            const targetGroupIssues = boxes.filter(box => 
-                                box.groupId === targetGroupId && 
-                                box.swimlane === targetSwimlane &&
-                                box.id !== draggedBoxId
-                            );
-                            
-                            let rankBeforeIssue = null;
-                            let rankAfterIssue = null;
-                            
-                            if (targetGroupIssues.length > 0) {
-                                // Use only one ranking reference (prefer rankAfterIssue)
-                                if (position > 0 && targetGroupIssues.length >= position) {
-                                    rankAfterIssue = targetGroupIssues[position - 1].id;
-                                } else if (position < targetGroupIssues.length) {
-                                    rankBeforeIssue = targetGroupIssues[position].id;
-                                } else {
-                                    // Default to ranking after the last item
-                                    rankAfterIssue = targetGroupIssues[targetGroupIssues.length - 1].id;
-                                }
-                                
-                                await rankIssues({
-                                    issues: [draggedBoxId],
-                                    rankBeforeIssue,
-                                    rankAfterIssue
-                                });
-                                console.log(`Updated rank for issue ${draggedBoxId} at position ${position}`);
-                            }
-                        } catch (rankError) {
-                            console.error(`Failed to rank issue ${draggedBoxId}:`, rankError);
-                        }
-                    }
-                } catch (apiError) {
-                    console.error('Jira API error:', apiError);
-                }
-                
+                // Update UI immediately (optimistic update)
                 setBoxes(prevBoxes => {
                     try {
                         const newBoxes = [...prevBoxes];
@@ -517,6 +478,50 @@ const App = () => {
                         return prevBoxes;
                     }
                 });
+
+                // Call Jira APIs for epic and sprint changes (after UI update)
+                try {
+                    await updateJiraIssueLocation(draggedBoxId, originalBox, targetGroupId, targetSwimlane);
+
+                    // Update rank/position if needed
+                    if (position !== undefined) {
+                        try {
+                            // Find issues in the target group and swimlane for ranking context
+                            const targetGroupIssues = boxes.filter(box => 
+                                box.groupId === targetGroupId && 
+                                box.swimlane === targetSwimlane &&
+                                box.id !== draggedBoxId
+                            );
+                            
+                            let rankBeforeIssue = null;
+                            let rankAfterIssue = null;
+                            
+                            if (targetGroupIssues.length > 0) {
+                                // Use only one ranking reference (prefer rankAfterIssue)
+                                if (position > 0 && targetGroupIssues.length >= position) {
+                                    rankAfterIssue = targetGroupIssues[position - 1].id;
+                                } else if (position < targetGroupIssues.length) {
+                                    rankBeforeIssue = targetGroupIssues[position].id;
+                                } else {
+                                    // Default to ranking after the last item
+                                    rankAfterIssue = targetGroupIssues[targetGroupIssues.length - 1].id;
+                                }
+                                
+                                await rankIssues({
+                                    issues: [draggedBoxId],
+                                    rankBeforeIssue,
+                                    rankAfterIssue
+                                });
+                                console.log(`Updated rank for issue ${draggedBoxId} at position ${position}`);
+                            }
+                        } catch (rankError) {
+                            console.error(`Failed to rank issue ${draggedBoxId}:`, rankError);
+                        }
+                    }
+                } catch (apiError) {
+                    console.error('Jira API error:', apiError);
+                    // TODO: Implement rollback logic here if needed
+                }
                 
                 setDraggedBoxId(null);
                 return;
@@ -528,14 +533,15 @@ const App = () => {
 
                 // Find the dragged box for API calls
                 const draggedBox = boxes.find(box => box.id === draggedBoxId);
-                if (draggedBox) {
-                    try {
-                        await updateJiraIssueLocation(draggedBoxId, draggedBox, targetGroupId, targetSwimlane);
-                    } catch (apiError) {
-                        console.error('Jira API error:', apiError);
-                    }
+                if (!draggedBox) {
+                    setDraggedBoxId(null);
+                    return;
                 }
-                
+
+                // Store original state for potential rollback
+                const originalBox = { ...draggedBox };
+
+                // Update UI immediately (optimistic update)
                 setBoxes(prevBoxes => {
                     try {
                         const newBoxes = [...prevBoxes];
@@ -567,6 +573,14 @@ const App = () => {
                         return prevBoxes;
                     }
                 });
+
+                // Call API after UI update
+                try {
+                    await updateJiraIssueLocation(draggedBoxId, originalBox, targetGroupId, targetSwimlane);
+                } catch (apiError) {
+                    console.error('Jira API error:', apiError);
+                    // TODO: Implement rollback logic here if needed
+                }
                 
                 setDraggedBoxId(null);
                 return;
@@ -577,18 +591,7 @@ const App = () => {
                 const draggedGroupId = draggedBoxId.replace('horizontal-', '');
                 const targetGroupId = targetId.replace('horizontal-', '');
                 
-                try {
-                    // Call Jira API to reorder epics
-                    await rankIssues({
-                        issues: [draggedGroupId],
-                        rankBeforeIssue: targetGroupId,
-                        rankAfterIssue: null
-                    });
-                    console.log(`Reordered epic ${draggedGroupId} before ${targetGroupId}`);
-                } catch (apiError) {
-                    console.error('Jira API error for epic reorder:', apiError);
-                }
-                
+                // Update UI immediately (optimistic update)
                 setHorizontalBoxes(prevBoxes => {
                     const newBoxes = [...prevBoxes];
                     const draggedBoxIndex = newBoxes.findIndex(box => box.id === draggedGroupId);
@@ -622,14 +625,61 @@ const App = () => {
                     
                     return result;
                 });
+
+                // Call API after UI update
+                try {
+                    await rankIssues({
+                        issues: [draggedGroupId],
+                        rankBeforeIssue: targetGroupId,
+                        rankAfterIssue: null
+                    });
+                    console.log(`Reordered epic ${draggedGroupId} before ${targetGroupId}`);
+                } catch (apiError) {
+                    console.error('Jira API error for epic reorder:', apiError);
+                    // TODO: Implement rollback logic here if needed
+                }
             } else if (!targetId.startsWith('dropzone-')) {
                 // Handle individual issue swapping
                 const draggedBox = boxes.find(box => box.id === draggedBoxId);
                 const targetBox = boxes.find(box => box.id === targetId);
                 
                 if (draggedBox && targetBox) {
+                    // Store original state for potential rollback
+                    const originalDraggedBox = { ...draggedBox };
+
+                    // Update UI immediately (optimistic update)
+                    setBoxes(prevBoxes => {
+                        const newBoxes = [...prevBoxes];
+                        const draggedBoxIndex = newBoxes.findIndex(box => box.id === draggedBoxId);
+                        const targetBoxIndex = newBoxes.findIndex(box => box.id === targetId);
+                        
+                        if (draggedBoxIndex === -1 || targetBoxIndex === -1) {
+                            console.log("Invalid indices:", draggedBoxIndex, targetBoxIndex);
+                            return prevBoxes;
+                        }
+                        
+                        const draggedBox = { ...newBoxes[draggedBoxIndex] };
+                        const targetBox = { ...newBoxes[targetBoxIndex] };
+                        const targetGroupId = targetBox.groupId;
+                        const targetSwimlane = targetBox.swimlane;
+                        
+                        newBoxes[draggedBoxIndex] = targetBox;
+                        
+                        if (draggedBox.groupId !== targetGroupId) {
+                            draggedBox.groupId = targetGroupId;
+                        }
+                        if (draggedBox.swimlane !== targetSwimlane) {
+                            draggedBox.swimlane = targetSwimlane;
+                        }
+                        
+                        newBoxes[targetBoxIndex] = draggedBox;
+                        
+                        return newBoxes;
+                    });
+
+                    // Call API after UI update
                     try {
-                        await updateJiraIssueLocation(draggedBoxId, draggedBox, targetBox.groupId!, targetBox.swimlane);
+                        await updateJiraIssueLocation(draggedBoxId, originalDraggedBox, targetBox.groupId!, targetBox.swimlane);
 
                         // Update rank for positioning
                         await rankIssues({
@@ -640,37 +690,9 @@ const App = () => {
                         console.log(`Updated rank for issue ${draggedBoxId} relative to ${targetId}`);
                     } catch (apiError) {
                         console.error('Jira API error for issue swap:', apiError);
+                        // TODO: Implement rollback logic here if needed
                     }
                 }
-                
-                setBoxes(prevBoxes => {
-                    const newBoxes = [...prevBoxes];
-                    const draggedBoxIndex = newBoxes.findIndex(box => box.id === draggedBoxId);
-                    const targetBoxIndex = newBoxes.findIndex(box => box.id === targetId);
-                    
-                    if (draggedBoxIndex === -1 || targetBoxIndex === -1) {
-                        console.log("Invalid indices:", draggedBoxIndex, targetBoxIndex);
-                        return prevBoxes;
-                    }
-                    
-                    const draggedBox = { ...newBoxes[draggedBoxIndex] };
-                    const targetBox = { ...newBoxes[targetBoxIndex] };
-                    const targetGroupId = targetBox.groupId;
-                    const targetSwimlane = targetBox.swimlane;
-                    
-                    newBoxes[draggedBoxIndex] = targetBox;
-                    
-                    if (draggedBox.groupId !== targetGroupId) {
-                        draggedBox.groupId = targetGroupId;
-                    }
-                    if (draggedBox.swimlane !== targetSwimlane) {
-                        draggedBox.swimlane = targetSwimlane;
-                    }
-                    
-                    newBoxes[targetBoxIndex] = draggedBox;
-                    
-                    return newBoxes;
-                });
             }
         } catch (error) {
             console.error("Error in drag and drop operation:", error);
@@ -814,21 +836,23 @@ const App = () => {
                     </div>
 
                     {/* Swimlane 0 */}
-                    <div style={{
-                        backgroundColor: '#f5f5f5',
-                        padding: '8px 16px',
-                        margin: '20px 0 10px',
-                        borderRadius: '4px',
-                        color: '#666',
-                        fontSize: '14px',
-                        fontWeight: 600,
-                        display: 'flex',
-                        alignItems: 'center',
-                        width: '100%',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                    }}>
-                        {sprints[0]?.name || 'Swimlane 0'}
-                    </div>
+                    {sprints[0]?.name && (
+                        <div style={{
+                            backgroundColor: '#f5f5f5',
+                            padding: '8px 16px',
+                            margin: '20px 0 10px',
+                            borderRadius: '4px',
+                            color: '#666',
+                            fontSize: '14px',
+                            fontWeight: 600,
+                            display: 'flex',
+                            alignItems: 'center',
+                            width: '100%',
+                            boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                        }}>
+                            {sprints[0].name}
+                        </div>
+                    )}
                     <div style={{ display: 'flex', flexDirection: 'row', gap: '1px' }}>
                         {horizontalBoxes.map((group) => {
                             const groupBoxes = boxes.filter(box => box.groupId === group.id);
@@ -904,21 +928,23 @@ const App = () => {
                     </div>
 
                     {/* Swimlane 1 */}
-                    <div style={{
-                        backgroundColor: '#f5f5f5',
-                        padding: '8px 16px',
-                        margin: '20px 0 10px',
-                        borderRadius: '4px',
-                        color: '#666',
-                        fontSize: '14px',
-                        fontWeight: 600,
-                        display: 'flex',
-                        alignItems: 'center',
-                        width: '100%',
-                        boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                    }}>
-                        {sprints[1]?.name || 'Swimlane 1'}
-                    </div>
+                    {sprints[1]?.name && (
+                        <div style={{
+                            backgroundColor: '#f5f5f5',
+                            padding: '8px 16px',
+                            margin: '20px 0 10px',
+                            borderRadius: '4px',
+                            color: '#666',
+                            fontSize: '14px',
+                            fontWeight: 600,
+                            display: 'flex',
+                            alignItems: 'center',
+                            width: '100%',
+                            boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                        }}>
+                            {sprints[1].name}
+                        </div>
+                    )}
                     <div style={{ display: 'flex', flexDirection: 'row', gap: '1px' }}>
                         {horizontalBoxes.map((group) => {
                             const groupBoxes = boxes.filter(box => box.groupId === group.id);
