@@ -23,7 +23,7 @@ export const useFlag = () => {
   }, []);
 
   const showApiResult = useCallback((isSuccess: boolean, operation: string, details?: string) => {
-    return flagService.showApiResult(isSuccess, operation, details);
+    return flagService.showJiraOperation(isSuccess, operation, details);
   }, []);
 
   const showJiraOperation = useCallback((isSuccess: boolean, operation: string, details?: string) => {
