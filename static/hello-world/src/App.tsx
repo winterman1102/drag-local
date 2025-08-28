@@ -10,7 +10,7 @@ interface BoxItem {
   content: string;
   color: string;
   groupId?: string; // To associate with horizontal boxes
-  swimlane: number; // 0 or 1 to indicate which swimlane
+  swimlane: number; // Sprint index (0, 1, 2, etc.)
 }
 
 interface HorizontalBoxItem {
@@ -273,7 +273,7 @@ const App = () => {
                 const sprints = Array.isArray(sprintsData.values) ? sprintsData.values : [];
                 const activeSprints = sprints.filter((sprint: any) => 
                     sprint.state === 'active' || sprint.state === 'future'
-                ).slice(0, 2); // Take first 2 sprints for swimlanes
+                );
 
                 // Set sprints for swimlane labels
                 setSprints(activeSprints);
@@ -285,7 +285,7 @@ const App = () => {
 
                 // First, get all sprint issues directly
                 const allSprintIssues: any[] = [];
-                for (let sprintIndex = 0; sprintIndex < Math.min(activeSprints.length, 2); sprintIndex++) {
+                for (let sprintIndex = 0; sprintIndex < activeSprints.length; sprintIndex++) {
                     const sprint = activeSprints[sprintIndex];
                     try {
                         const sprintIssuesResponse = await getSprintIssues(sprint.id);
@@ -345,7 +345,7 @@ const App = () => {
                                     content: issue.fields?.summary || issue.key || `Issue ${index + 1}`,
                                     color: getIssueColor(issue.fields?.status?.name),
                                     groupId: epic.id.toString(),
-                                    swimlane: Math.min(swimlane, 1) // Limit to 2 swimlanes
+                                    swimlane: swimlane
                                 });
                             });
                         } catch (error) {
@@ -835,97 +835,99 @@ const App = () => {
                         ))}
                     </div>
 
-                    {/* Swimlane 0 */}
-                    {sprints[0]?.name && (
-                        <div style={{
-                            backgroundColor: '#f5f5f5',
-                            padding: '8px 16px',
-                            margin: '20px 0 10px',
-                            borderRadius: '4px',
-                            color: '#666',
-                            fontSize: '14px',
-                            fontWeight: 600,
-                            display: 'flex',
-                            alignItems: 'center',
-                            width: '100%',
-                            boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
-                        }}>
-                            {sprints[0].name}
-                        </div>
-                    )}
-                    <div style={{ display: 'flex', flexDirection: 'row', gap: '1px' }}>
-                        {horizontalBoxes.map((group) => {
-                            const groupBoxes = boxes.filter(box => box.groupId === group.id);
-                            const swimlane0Boxes = groupBoxes.filter(box => box.swimlane === 0);
-                            return (
-                                <div key={`swimlane0-column-${group.id}`} style={{
-                                    minWidth: '220px',
-                                    width: '220px',
-                                    border: '1px solid #f0f0f0',
-                                    borderRadius: '8px',
-                                    padding: '2px',
-                                    backgroundColor: `${group.color}20`,
-                                    boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
-                                    display: 'flex',
-                                    flexDirection: 'column'
-                                }}>
-                                    <DroppableBox 
-                                        id={`column-${group.id}-swimlane-0`}
-                                        selected={false}
-                                        onDrop={handleDrop}
-                                    >
-                                        <div style={{ 
-                                            display: 'flex', 
-                                            flexDirection: 'column', 
-                                            gap: '1px',
-                                            padding: '1px',
-                                            background: `${group.color}10`, 
-                                            borderRadius: '6px',
-                                            minHeight: swimlane0Boxes.length ? 'auto' : '100px'
+                    {/* Dynamic Swimlanes */}
+                    {sprints.map((sprint, sprintIndex) => (
+                        <React.Fragment key={`swimlane-${sprintIndex}`}>
+                            <div style={{
+                                backgroundColor: '#f5f5f5',
+                                padding: '8px 16px',
+                                margin: '20px 0 10px',
+                                borderRadius: '4px',
+                                color: '#666',
+                                fontSize: '14px',
+                                fontWeight: 600,
+                                display: 'flex',
+                                alignItems: 'center',
+                                width: '100%',
+                                boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
+                            }}>
+                                {sprint.name}
+                            </div>
+                            <div style={{ display: 'flex', flexDirection: 'row', gap: '1px' }}>
+                                {horizontalBoxes.map((group) => {
+                                    const groupBoxes = boxes.filter(box => box.groupId === group.id);
+                                    const swimlaneBoxes = groupBoxes.filter(box => box.swimlane === sprintIndex);
+                                    return (
+                                        <div key={`swimlane${sprintIndex}-column-${group.id}`} style={{
+                                            minWidth: '220px',
+                                            width: '220px',
+                                            border: '1px solid #f0f0f0',
+                                            borderRadius: '8px',
+                                            padding: '2px',
+                                            backgroundColor: `${group.color}20`,
+                                            boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+                                            display: 'flex',
+                                            flexDirection: 'column'
                                         }}>
-                                            {swimlane0Boxes.length > 0 ? (
-                                                <React.Fragment key={`group-${group.id}-swimlane0-items`}>
-                                                    <DroppableBox 
-                                                        key={`dropzone-${group.id}-swimlane0-top`}
-                                                        id={`dropzone-${group.id}-swimlane0-0`}
-                                                        selected={false}
-                                                        onDrop={handleDrop}
-                                                    >
-                                                        <div style={{ height: '8px', width: '100%' }}></div>
-                                                    </DroppableBox>
-                                                    {swimlane0Boxes.map((box, index) => (
-                                                        <React.Fragment key={box.id}>
-                                                            <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
-                                                                <div style={{ width: '8px', height: '100%', backgroundColor: group.color, marginRight: '10px', borderRadius: '2px' }}></div>
-                                                                <DraggableBox
-                                                                    id={box.id}
-                                                                    content={box.content}
-                                                                    color={box.color}
-                                                                    onDragStart={() => handleDragStart(box.id)}
-                                                                />
-                                                            </div>
+                                            <DroppableBox 
+                                                id={`column-${group.id}-swimlane-${sprintIndex}`}
+                                                selected={false}
+                                                onDrop={handleDrop}
+                                            >
+                                                <div style={{ 
+                                                    display: 'flex', 
+                                                    flexDirection: 'column', 
+                                                    gap: '1px',
+                                                    padding: '1px',
+                                                    background: `${group.color}10`, 
+                                                    borderRadius: '6px',
+                                                    minHeight: swimlaneBoxes.length ? 'auto' : '100px'
+                                                }}>
+                                                    {swimlaneBoxes.length > 0 ? (
+                                                        <React.Fragment key={`group-${group.id}-swimlane${sprintIndex}-items`}>
                                                             <DroppableBox 
-                                                                key={`dropzone-${group.id}-swimlane0-${index+1}`}
-                                                                id={`dropzone-${group.id}-swimlane0-${index+1}`}
+                                                                key={`dropzone-${group.id}-swimlane${sprintIndex}-top`}
+                                                                id={`dropzone-${group.id}-swimlane${sprintIndex}-0`}
                                                                 selected={false}
                                                                 onDrop={handleDrop}
                                                             >
                                                                 <div style={{ height: '8px', width: '100%' }}></div>
                                                             </DroppableBox>
+                                                            {swimlaneBoxes.map((box, index) => (
+                                                                <React.Fragment key={box.id}>
+                                                                    <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
+                                                                        <div style={{ width: '8px', height: '100%', backgroundColor: group.color, marginRight: '10px', borderRadius: '2px' }}></div>
+                                                                        <DraggableBox
+                                                                            id={box.id}
+                                                                            content={box.content}
+                                                                            color={box.color}
+                                                                            onDragStart={() => handleDragStart(box.id)}
+                                                                        />
+                                                                    </div>
+                                                                    <DroppableBox 
+                                                                        key={`dropzone-${group.id}-swimlane${sprintIndex}-${index+1}`}
+                                                                        id={`dropzone-${group.id}-swimlane${sprintIndex}-${index+1}`}
+                                                                        selected={false}
+                                                                        onDrop={handleDrop}
+                                                                    >
+                                                                        <div style={{ height: '8px', width: '100%' }}></div>
+                                                                    </DroppableBox>
+                                                                </React.Fragment>
+                                                            ))}
                                                         </React.Fragment>
-                                                    ))}
-                                                </React.Fragment>
-                                            ) : (
-                                                <div style={{ height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', color: '#999', fontSize: '14px', padding: '2px', textAlign: 'center', border: '2px dashed #ccc', borderRadius: '4px' }}>
-                                                    Drop items here
+                                                    ) : (
+                                                        <div style={{ height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', color: '#999', fontSize: '14px', padding: '2px', textAlign: 'center', border: '2px dashed #ccc', borderRadius: '4px' }}>
+                                                            Drop items here
+                                                        </div>
+                                                    )}
                                                 </div>
-                                            )}
+                                            </DroppableBox>
                                         </div>
-                                    </DroppableBox>
-                                </div>
-                            );
-                        })}
-                    </div>
+                                    );
+                                })}
+                            </div>
+                        </React.Fragment>
+                    ))}
 
                     {/* Swimlane 1 */}
                     {sprints[1]?.name && (
