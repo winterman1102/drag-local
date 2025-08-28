@@ -36,6 +36,7 @@ permissions:
     - write:issue.property:jira
     - read:issue-details:jira
     - read:jql:jira
+    - write:issue:jira-software
   external:
     images:
       - '*.atlassian-cdn.com'

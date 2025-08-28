@@ -52,4 +52,3 @@ export const rankIssue = async (issueId: string, rankBeforeIssue?: string, rankA
     headers: { 'Content-Type': 'application/json' }
   });
 
-// ...other API methods as needed

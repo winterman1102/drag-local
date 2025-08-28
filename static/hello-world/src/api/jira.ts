@@ -132,6 +132,10 @@ export async function getSprintIssues(sprintId: string) {
   return requestJira(`/rest/agile/1.0/sprint/${encodeURIComponent(sprintId)}/issue`);
 }
 
+export async function getEpicIssues(epicId: string) {
+  return requestJira(`/rest/agile/1.0/epic/${encodeURIComponent(epicId)}/issue`);
+}
+
 export async function getBoardBacklog(boardId: string) {
   return requestJira(`/rest/agile/1.0/board/${boardId}/backlog`);
 }

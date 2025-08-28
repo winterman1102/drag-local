@@ -1,8 +1,9 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { DragAndDrop } from '@progress/kendo-react-common';
+import { DropDownList } from '@progress/kendo-react-dropdowns';
 import { DroppableBox } from './components/DroppableBox';
 import { DraggableBox } from './components/DraggableBox';
-import { moveIssueToSprint, updateIssueEpic, rankIssue, getBoards, getEpics, getSprints } from './services/jiraApi';
+import { getProjects, getBoards, getSprints, getEpics, getSprintIssues, getEpicIssues, moveIssuesToSprint, moveIssuesToEpic, rankIssues } from './api/jira';
 
 interface BoxItem {
   id: string;
@@ -19,71 +20,125 @@ interface HorizontalBoxItem {
 }
 
 const App = () => {
-    // Define horizontal boxes first
-    const [horizontalBoxes, setHorizontalBoxes] = useState<HorizontalBoxItem[]>([
-        { id: 'group1', content: 'Group 1', color: '#f0f5ff' },
-        { id: 'group2', content: 'Group 2', color: '#fcffe6' },
-        { id: 'group3', content: 'Group 3', color: '#feffe8' },
-        { id: 'group4', content: 'Group 4', color: '#f4ffb8' },
-        { id: 'group5', content: 'Group 5', color: '#e6fffb' },
-    ]);
-    
-    // Define vertical boxes with mapping to horizontal boxes
-    const [boxes, setBoxes] = useState<BoxItem[]>([
-        // Group 1
-        { id: 'box1-1', content: 'Item 1-1', color: '#e6f7ff', groupId: 'group1', swimlane: 0 },
-        { id: 'box1-2', content: 'Item 1-2', color: '#e6f7ff', groupId: 'group1', swimlane: 0 },
-        { id: 'box1-3', content: 'Item 1-3', color: '#e6f7ff', groupId: 'group1', swimlane: 0 },
-        // Group 2
-        { id: 'box2-1', content: 'Item 2-1', color: '#d9f7be', groupId: 'group2', swimlane: 0 },
-        { id: 'box2-2', content: 'Item 2-2', color: '#d9f7be', groupId: 'group2', swimlane: 0 },
-        { id: 'box2-3', content: 'Item 2-3', color: '#d9f7be', groupId: 'group2', swimlane: 0 },
-        // Group 3
-        { id: 'box3-1', content: 'Item 3-1', color: '#fff1f0', groupId: 'group3', swimlane: 1 },
-        { id: 'box3-2', content: 'Item 3-2', color: '#fff1f0', groupId: 'group3', swimlane: 1 },
-        { id: 'box3-3', content: 'Item 3-3', color: '#fff1f0', groupId: 'group3', swimlane: 1 },
-        // Group 4
-        { id: 'box4-1', content: 'Item 4-1', color: '#fff0f6', groupId: 'group4', swimlane: 1 },
-        { id: 'box4-2', content: 'Item 4-2', color: '#fff0f6', groupId: 'group4', swimlane: 1 },
-        { id: 'box4-3', content: 'Item 4-3', color: '#fff0f6', groupId: 'group4', swimlane: 1 },
-        // Group 5
-        { id: 'box5-1', content: 'Item 5-1', color: '#f9f0ff', groupId: 'group5', swimlane: 0 },
-        { id: 'box5-2', content: 'Item 5-2', color: '#f9f0ff', groupId: 'group5', swimlane: 1 },
-        { id: 'box5-3', content: 'Item 5-3', color: '#f9f0ff', groupId: 'group5', swimlane: 0 },
-    ]);
+    // State for horizontal boxes and vertical boxes (populated from API)
+    const [horizontalBoxes, setHorizontalBoxes] = useState<HorizontalBoxItem[]>([]);
+    const [boxes, setBoxes] = useState<BoxItem[]>([]);
     
     const [draggedBoxId, setDraggedBoxId] = useState<string | null>(null);
+
+    // State for project and board selections
+    const [selectedProject, setSelectedProject] = useState<any>(null);
+    const [selectedBoard, setSelectedBoard] = useState<any>(null);
+    
+    // API data for projects and boards
+    const [projects, setProjects] = useState<any[]>([]);
+    const [boards, setBoards] = useState<any[]>([]);
+    const [sprints, setSprints] = useState<any[]>([]);
+    const [loading, setLoading] = useState({ projects: false, boards: false });
+
+    // Fetch projects on component mount
+    useEffect(() => {
+        const fetchProjects = async () => {
+            setLoading(prev => ({ ...prev, projects: true }));
+            try {
+                const response = await getProjects();
+                // If response is a Response object, parse as JSON
+                const data = typeof response.json === 'function' ? await response.json() : response;
+                console.log('Projects API response:', data);
+
+                const projectsData = Array.isArray(data.values) ? data.values : [];
+                setProjects(
+                    projectsData.map((project: any) => ({
+                        id: project.id || project.key,
+                        name: project.name || project.displayName || 'Unknown Project',
+                        key: project.key
+                    }))
+                );
+            } catch (error) {
+                console.error('Error fetching projects:', error);
+                setProjects([]);
+            } finally {
+                setLoading(prev => ({ ...prev, projects: false }));
+            }
+        };
+
+        fetchProjects();
+    }, []);
+
+    // Fetch boards when project is selected
+    useEffect(() => {
+        const fetchBoards = async () => {
+            if (!selectedProject || !selectedProject.id) {
+                setBoards([]);
+                return;
+            }
+
+            setLoading(prev => ({ ...prev, boards: true }));
+            try {
+                const response = await getBoards(selectedProject.id);
+                // If response is a Response object, parse as JSON
+                const data = typeof response.json === 'function' ? await response.json() : response;
+                const boardsData = Array.isArray(data.values) ? data.values : [];
+                setBoards(boardsData.map((board: any) => ({
+                    id: board.id,
+                    name: board.name,
+                    projectId: selectedProject.id
+                })));
+            } catch (error) {
+                console.error('Error fetching boards:', error);
+                setBoards([]);
+            } finally {
+                setLoading(prev => ({ ...prev, boards: false }));
+            }
+        };
+
+        fetchBoards();
+    }, [selectedProject]);
+
+    // Get available boards (now they're all available since they're filtered by project)
+    const availableBoards = boards;
 
     // Helper function to update epic and sprint via Jira API
     const updateJiraIssueLocation = useCallback(async (issueId: string, currentBox: BoxItem, targetGroupId: string, targetSwimlane: number) => {
         const apiCalls = [];
         
         // Update epic if changed
-        if (currentBox.groupId !== targetGroupId) {
+        if (currentBox.groupId !== targetGroupId && targetGroupId !== 'no-epic') {
+            console.log(`Moving issue ${issueId} to epic ${targetGroupId}`);
             apiCalls.push(
-                updateIssueEpic(issueId, targetGroupId)
-                    .then(() => console.log(`Updated issue ${issueId} epic to ${targetGroupId}`))
+                moveIssuesToEpic(targetGroupId, [issueId])
+                    .then(() => console.log(`Successfully moved issue ${issueId} to epic ${targetGroupId}`))
+                    .catch((error) => {
+                        console.error(`Failed to move issue ${issueId} to epic ${targetGroupId}:`, error);
+                        throw error;
+                    })
             );
         }
 
         // Update sprint if changed
-        if (currentBox.swimlane !== targetSwimlane) {
-            const sprintId = `sprint-${targetSwimlane}`;
+        if (currentBox.swimlane !== targetSwimlane && sprints[targetSwimlane]) {
+            const targetSprintId = sprints[targetSwimlane].id;
+            console.log(`Moving issue ${issueId} to sprint ${targetSprintId}`);
             apiCalls.push(
-                moveIssueToSprint(sprintId, [issueId])
-                    .then(() => console.log(`Moved issue ${issueId} to sprint ${sprintId}`))
+                moveIssuesToSprint(targetSprintId, [issueId])
+                    .then(() => console.log(`Successfully moved issue ${issueId} to sprint ${targetSprintId}`))
+                    .catch((error) => {
+                        console.error(`Failed to move issue ${issueId} to sprint ${targetSprintId}:`, error);
+                        throw error;
+                    })
             );
         }
 
         if (apiCalls.length > 0) {
             try {
                 await Promise.all(apiCalls);
+                console.log(`Successfully updated issue ${issueId} location`);
             } catch (apiError) {
                 console.error('Jira API error:', apiError);
                 throw apiError;
             }
         }
-    }, []);
+    }, [sprints]);
 
     // Helper function to find group item indices
     const findGroupItemIndices = useCallback((boxes: BoxItem[], groupId: string, swimlane: number) => {
@@ -148,37 +203,189 @@ const App = () => {
         return { targetGroupId, targetSwimlane, position };
     }, []);
 
-    // Load data from Jira on component mount
-    useEffect(() => {
-        const loadJiraData = async () => {
+    // Helper function to get color based on issue status
+    const getIssueColor = useCallback((status: string) => {
+        switch (status?.toLowerCase()) {
+            case 'to do':
+            case 'open':
+                return '#fff2e8';
+            case 'in progress':
+                return '#e6f7ff';
+            case 'done':
+            case 'resolved':
+                return '#f6ffed';
+            case 'blocked':
+                return '#fff1f0';
+            default:
+                return '#f0f0f0';
+        }
+    }, []);
+
+    // Data loading function that can be called from useEffect and refresh button
+    const loadJiraData = useCallback(async () => {
+            if (!selectedBoard) {
+                // Reset to empty data when no board is selected
+                setHorizontalBoxes([]);
+                setBoxes([]);
+                return;
+            }
+
             try {
-                console.log('Loading Jira data...');
+                console.log('Loading Jira data for board:', selectedBoard.id);
                 
-                // Get boards first
-                const boardsResponse = await getBoards();
-                console.log('Boards:', boardsResponse);
+                // Get epics for the selected board
+                const epicsResponse = await getEpics(selectedBoard.id);
+                const epicsData = typeof epicsResponse.json === 'function' ? await epicsResponse.json() : epicsResponse;
+                console.log('Epics:', epicsData);
                 
-                // Use first board for demo (you can make this configurable)
-                const boardId = 'demo-board-1';
+                // Get sprints for the selected board
+                const sprintsResponse = await getSprints(selectedBoard.id);
+                const sprintsData = typeof sprintsResponse.json === 'function' ? await sprintsResponse.json() : sprintsResponse;
+                console.log('Sprints:', sprintsData);
+
+                // Colors for epics
+                const epicColors = ['#f0f5ff', '#fcffe6', '#feffe8', '#f4ffb8', '#e6fffb', '#fff0f6', '#f9f0ff', '#e6f7ff'];
                 
-                // Get epics for the board
-                const epicsResponse = await getEpics(boardId);
-                console.log('Epics:', epicsResponse);
-                
-                // Get sprints for the board
-                const sprintsResponse = await getSprints(boardId);
-                console.log('Sprints:', sprintsResponse);
-                
-                // You can update your state here with real Jira data
-                // For now, we'll keep the mock data and just log the API calls
+                // Transform epics to horizontal boxes
+                const epics = Array.isArray(epicsData.values) ? epicsData.values : [];
+                const newHorizontalBoxes: HorizontalBoxItem[] = epics.length > 0 
+                    ? epics.map((epic: any, index: number) => ({
+                        id: epic.id.toString(),
+                        content: epic.name || epic.summary || `Epic ${index + 1}`,
+                        color: epicColors[index % epicColors.length]
+                      }))
+                    : [{ id: 'no-epic', content: 'No Epic', color: '#f5f5f5' }];
+
+                setHorizontalBoxes(newHorizontalBoxes);
+
+                // Get issues for each epic and active sprints
+                const sprints = Array.isArray(sprintsData.values) ? sprintsData.values : [];
+                const activeSprints = sprints.filter((sprint: any) => 
+                    sprint.state === 'active' || sprint.state === 'future'
+                ).slice(0, 2); // Take first 2 sprints for swimlanes
+
+                // Set sprints for swimlane labels
+                setSprints(activeSprints);
+
+                console.log('Active sprints:', activeSprints);
+
+                // Collect all issues
+                const allIssues: BoxItem[] = [];
+
+                // First, get all sprint issues directly
+                const allSprintIssues: any[] = [];
+                for (let sprintIndex = 0; sprintIndex < Math.min(activeSprints.length, 2); sprintIndex++) {
+                    const sprint = activeSprints[sprintIndex];
+                    try {
+                        const sprintIssuesResponse = await getSprintIssues(sprint.id);
+                        const sprintIssuesData = typeof sprintIssuesResponse.json === 'function' ? await sprintIssuesResponse.json() : sprintIssuesResponse;
+                        const issues = Array.isArray(sprintIssuesData.issues) ? sprintIssuesData.issues : [];
+                        
+                        issues.forEach((issue: any) => {
+                            allSprintIssues.push({ ...issue, sprintIndex });
+                        });
+                    } catch (error) {
+                        console.error(`Error fetching issues for sprint ${sprint.id}:`, error);
+                    }
+                }
+
+                // If we have sprint issues, organize them by epic
+                if (allSprintIssues.length > 0) {
+                    allSprintIssues.forEach((issue: any, index: number) => {
+                        // Try to find epic from issue
+                        let groupId = 'no-epic';
+                        const epicKey = issue.fields?.parent?.key || issue.fields?.epic?.key;
+                        
+                        if (epicKey) {
+                            const foundEpic = epics.find((epic: any) => epic.key === epicKey || epic.id.toString() === epicKey);
+                            if (foundEpic) {
+                                groupId = foundEpic.id.toString();
+                            }
+                        }
+
+                        allIssues.push({
+                            id: issue.id || issue.key,
+                            content: issue.fields?.summary || issue.key || `Issue ${index + 1}`,
+                            color: getIssueColor(issue.fields?.status?.name),
+                            groupId: groupId,
+                            swimlane: issue.sprintIndex || 0
+                        });
+                    });
+                } else {
+                    // Fallback: Get issues for each epic if no sprint issues found
+                    for (let epicIndex = 0; epicIndex < epics.length; epicIndex++) {
+                        const epic = epics[epicIndex];
+                        try {
+                            const epicIssuesResponse = await getEpicIssues(epic.id);
+                            const epicIssuesData = typeof epicIssuesResponse.json === 'function' ? await epicIssuesResponse.json() : epicIssuesResponse;
+                            const issues = Array.isArray(epicIssuesData.issues) ? epicIssuesData.issues : [];
+
+                            issues.forEach((issue: any, index: number) => {
+                                // Determine swimlane based on issue's sprint
+                                let swimlane = 0;
+                                if (issue.fields?.sprint) {
+                                    const issueSprintId = issue.fields.sprint.id;
+                                    const sprintIndex = activeSprints.findIndex((sprint: any) => sprint.id === issueSprintId);
+                                    swimlane = sprintIndex >= 0 ? sprintIndex : 0;
+                                }
+
+                                allIssues.push({
+                                    id: issue.id || issue.key,
+                                    content: issue.fields?.summary || issue.key || `Issue ${index + 1}`,
+                                    color: getIssueColor(issue.fields?.status?.name),
+                                    groupId: epic.id.toString(),
+                                    swimlane: Math.min(swimlane, 1) // Limit to 2 swimlanes
+                                });
+                            });
+                        } catch (error) {
+                            console.error(`Error fetching issues for epic ${epic.id}:`, error);
+                        }
+                    }
+                }
+
+                // If still no issues, get backlog issues
+                if (allIssues.length === 0) {
+                    try {
+                        const backlogResponse = await getSprintIssues('backlog');
+                        const backlogData = typeof backlogResponse.json === 'function' ? await backlogResponse.json() : backlogResponse;
+                        const backlogIssues = Array.isArray(backlogData.issues) ? backlogData.issues : [];
+                        
+                        backlogIssues.forEach((issue: any, index: number) => {
+                            let groupId = 'no-epic';
+                            const epicKey = issue.fields?.parent?.key || issue.fields?.epic?.key;
+                            
+                            if (epicKey) {
+                                const foundEpic = epics.find((epic: any) => epic.key === epicKey);
+                                if (foundEpic) {
+                                    groupId = foundEpic.id.toString();
+                                }
+                            }
+
+                            allIssues.push({
+                                id: issue.id || issue.key,
+                                content: issue.fields?.summary || issue.key || `Issue ${index + 1}`,
+                                color: getIssueColor(issue.fields?.status?.name),
+                                groupId: groupId,
+                                swimlane: 0 // Default to swimlane 0 for backlog items
+                            });
+                        });
+                    } catch (error) {
+                        console.error('Error fetching backlog issues:', error);
+                    }
+                }
+
+                setBoxes(allIssues);
                 
             } catch (error) {
                 console.error('Error loading Jira data:', error);
+                // Keep existing data on error
             }
-        };
+    }, [selectedBoard, getIssueColor]);
 
+    // Load data from Jira when a board is selected
+    useEffect(() => {
         loadJiraData();
-    }, []);
+    }, [loadJiraData]);
 
     // Set the ID of the box being dragged
     const handleDragStart = useCallback((id: string) => {
@@ -214,8 +421,33 @@ const App = () => {
 
                     // Update rank/position if needed
                     if (position !== undefined) {
-                        await rankIssue(draggedBoxId);
-                        console.log(`Updated rank for issue ${draggedBoxId}`);
+                        try {
+                            // Find issues in the target group and swimlane for ranking context
+                            const targetGroupIssues = boxes.filter(box => 
+                                box.groupId === targetGroupId && 
+                                box.swimlane === targetSwimlane &&
+                                box.id !== draggedBoxId
+                            );
+                            
+                            let rankBeforeIssue = null;
+                            let rankAfterIssue = null;
+                            
+                            if (position > 0 && targetGroupIssues.length >= position) {
+                                rankAfterIssue = targetGroupIssues[position - 1].id;
+                            }
+                            if (position < targetGroupIssues.length) {
+                                rankBeforeIssue = targetGroupIssues[position].id;
+                            }
+                            
+                            await rankIssues({
+                                issues: [draggedBoxId],
+                                rankBeforeIssue,
+                                rankAfterIssue
+                            });
+                            console.log(`Updated rank for issue ${draggedBoxId} at position ${position}`);
+                        } catch (rankError) {
+                            console.error(`Failed to rank issue ${draggedBoxId}:`, rankError);
+                        }
                     }
                 } catch (apiError) {
                     console.error('Jira API error:', apiError);
@@ -331,8 +563,12 @@ const App = () => {
                 
                 try {
                     // Call Jira API to reorder epics
-                    await rankIssue(draggedGroupId);
-                    console.log(`Reordered epic ${draggedGroupId}`);
+                    await rankIssues({
+                        issues: [draggedGroupId],
+                        rankBeforeIssue: targetGroupId,
+                        rankAfterIssue: null
+                    });
+                    console.log(`Reordered epic ${draggedGroupId} before ${targetGroupId}`);
                 } catch (apiError) {
                     console.error('Jira API error for epic reorder:', apiError);
                 }
@@ -380,7 +616,11 @@ const App = () => {
                         await updateJiraIssueLocation(draggedBoxId, draggedBox, targetBox.groupId!, targetBox.swimlane);
 
                         // Update rank for positioning
-                        await rankIssue(draggedBoxId, targetId);
+                        await rankIssues({
+                            issues: [draggedBoxId],
+                            rankBeforeIssue: targetId,
+                            rankAfterIssue: null
+                        });
                         console.log(`Updated rank for issue ${draggedBoxId} relative to ${targetId}`);
                     } catch (apiError) {
                         console.error('Jira API error for issue swap:', apiError);
@@ -425,6 +665,94 @@ const App = () => {
 
     return (
         <div style={{ padding: '2px', maxWidth: '1200px', margin: '0 auto' }}>
+            {/* Project and Board Selection */}
+            <div style={{ 
+                display: 'flex', 
+                gap: '20px', 
+                marginBottom: '20px', 
+                padding: '16px',
+                backgroundColor: '#f8f9fa',
+                borderRadius: '8px',
+                alignItems: 'center'
+            }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <label style={{ fontSize: '14px', fontWeight: '600', color: '#333' }}>
+                        Select Project:
+                    </label>
+                    <DropDownList
+                        data={projects}
+                        textField="name"
+                        dataItemKey="id"
+                        value={selectedProject}
+                        onChange={(e) => {
+                            setSelectedProject(e.value);
+                            setSelectedBoard(null); // Reset board selection when project changes
+                        }}
+                        defaultItem={{ 
+                            id: null, 
+                            name: loading.projects ? "Loading projects..." : "Choose a project..." 
+                        }}
+                        disabled={loading.projects}
+                        style={{ width: '200px' }}
+                    />
+                </div>
+                
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                    <label style={{ fontSize: '14px', fontWeight: '600', color: '#333' }}>
+                        Select Board:
+                    </label>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <DropDownList
+                            data={availableBoards}
+                            textField="name"
+                            dataItemKey="id"
+                            value={selectedBoard}
+                            onChange={(e) => setSelectedBoard(e.value)}
+                            defaultItem={{ 
+                                id: null, 
+                                name: loading.boards ? "Loading boards..." : 
+                                    selectedProject ? "Choose a board..." : "Select a project first" 
+                            }}
+                            disabled={!selectedProject || loading.boards}
+                            style={{ width: '200px' }}
+                        />
+                        {selectedBoard && (
+                            <button
+                                style={{
+                                    marginLeft: '4px',
+                                    padding: '4px 10px',
+                                    borderRadius: '4px',
+                                    border: '1px solid #ccc',
+                                    background: '#f5f5f5',
+                                    cursor: 'pointer',
+                                    fontSize: '13px',
+                                    fontWeight: 500
+                                }}
+                                title="Refresh board data"
+                                onClick={() => {
+                                    // Call the same data loading function
+                                    loadJiraData();
+                                }}
+                            >
+                                &#x21bb; Refresh
+                            </button>
+                        )}
+                    </div>
+                </div>
+                
+                {selectedProject && selectedBoard && (
+                    <div style={{ 
+                        padding: '8px 12px', 
+                        backgroundColor: '#e8f5e8', 
+                        borderRadius: '4px',
+                        fontSize: '14px',
+                        color: '#2e7d33'
+                    }}>
+                        Working with: <strong>{selectedProject.name}</strong> - <strong>{selectedBoard.name}</strong>
+                    </div>
+                )}
+            </div>
+            
             <h1>Grouped Drag and Drop Boxes</h1>
             <p>Drag any group header to move the entire column. Drag individual items to reorder within or between groups.</p>
             
@@ -486,7 +814,7 @@ const App = () => {
                         width: '100%',
                         boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
                     }}>
-                        Swimlane 0
+                        {sprints[0]?.name || 'Swimlane 0'}
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'row', gap: '1px' }}>
                         {horizontalBoxes.map((group) => {
@@ -576,7 +904,7 @@ const App = () => {
                         width: '100%',
                         boxShadow: '0 1px 2px rgba(0,0,0,0.05)'
                     }}>
-                        Swimlane 1
+                        {sprints[1]?.name || 'Swimlane 1'}
                     </div>
                     <div style={{ display: 'flex', flexDirection: 'row', gap: '1px' }}>
                         {horizontalBoxes.map((group) => {
