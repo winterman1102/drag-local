@@ -769,9 +769,6 @@ const App = () => {
                 )}
             </div>
             
-            <h1>Grouped Drag and Drop Boxes</h1>
-            <p>Drag any group header to move the entire column. Drag individual items to reorder within or between groups.</p>
-            
             <DragAndDrop>
                 <div style={{ overflowX: 'auto', paddingBottom: '20px' }}>
                     {/* Group Headers */}
