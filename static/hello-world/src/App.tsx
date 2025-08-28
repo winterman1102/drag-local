@@ -3,7 +3,7 @@ import { DragAndDrop } from '@progress/kendo-react-common';
 import { DropDownList } from '@progress/kendo-react-dropdowns';
 import { DroppableBox } from './components/DroppableBox';
 import { DraggableBox } from './components/DraggableBox';
-import { getProjects, getBoards, getSprints, getEpics, getSprintIssues, getEpicIssues, moveIssuesToSprint, moveIssuesToEpic, rankIssues } from './api/jira';
+import { getProjects, getBoards, getSprints, getEpics, getSprintIssues, getEpicIssues, moveIssuesToSprint, changeIssueEpic, rankIssues } from './api/jira';
 
 interface BoxItem {
   id: string;
@@ -17,6 +17,7 @@ interface HorizontalBoxItem {
   id: string;
   content: string;
   color: string;
+  key?: string; // Epic key for API calls
 }
 
 const App = () => {
@@ -103,13 +104,22 @@ const App = () => {
         const apiCalls = [];
         
         // Update epic if changed
-        if (currentBox.groupId !== targetGroupId && targetGroupId !== 'no-epic') {
-            console.log(`Moving issue ${issueId} to epic ${targetGroupId}`);
+        if (currentBox.groupId !== targetGroupId) {
+            console.log(`Moving issue ${issueId} from epic ${currentBox.groupId} to epic ${targetGroupId}`);
+            
+            // Determine the epic key for the API call
+            let epicKey = null;
+            if (targetGroupId !== 'no-epic') {
+                // Find the epic in horizontalBoxes to get the actual epic key
+                const targetEpic = horizontalBoxes.find(epic => epic.id === targetGroupId);
+                epicKey = targetEpic?.key || targetGroupId; // Use key if available, fallback to ID
+            }
+            
             apiCalls.push(
-                moveIssuesToEpic(targetGroupId, [issueId])
-                    .then(() => console.log(`Successfully moved issue ${issueId} to epic ${targetGroupId}`))
-                    .catch((error) => {
-                        console.error(`Failed to move issue ${issueId} to epic ${targetGroupId}:`, error);
+                changeIssueEpic(issueId, epicKey)
+                    .then(() => console.log(`Successfully moved issue ${issueId} to epic ${epicKey || 'null'}`))
+                    .catch((error: any) => {
+                        console.error(`Failed to move issue ${issueId} to epic ${epicKey}:`, error);
                         throw error;
                     })
             );
@@ -252,7 +262,8 @@ const App = () => {
                     ? epics.map((epic: any, index: number) => ({
                         id: epic.id.toString(),
                         content: epic.name || epic.summary || `Epic ${index + 1}`,
-                        color: epicColors[index % epicColors.length]
+                        color: epicColors[index % epicColors.length],
+                        key: epic.key // Store epic key for API calls
                       }))
                     : [{ id: 'no-epic', content: 'No Epic', color: '#f5f5f5' }];
 
@@ -432,19 +443,24 @@ const App = () => {
                             let rankBeforeIssue = null;
                             let rankAfterIssue = null;
                             
-                            if (position > 0 && targetGroupIssues.length >= position) {
-                                rankAfterIssue = targetGroupIssues[position - 1].id;
+                            if (targetGroupIssues.length > 0) {
+                                // Use only one ranking reference (prefer rankAfterIssue)
+                                if (position > 0 && targetGroupIssues.length >= position) {
+                                    rankAfterIssue = targetGroupIssues[position - 1].id;
+                                } else if (position < targetGroupIssues.length) {
+                                    rankBeforeIssue = targetGroupIssues[position].id;
+                                } else {
+                                    // Default to ranking after the last item
+                                    rankAfterIssue = targetGroupIssues[targetGroupIssues.length - 1].id;
+                                }
+                                
+                                await rankIssues({
+                                    issues: [draggedBoxId],
+                                    rankBeforeIssue,
+                                    rankAfterIssue
+                                });
+                                console.log(`Updated rank for issue ${draggedBoxId} at position ${position}`);
                             }
-                            if (position < targetGroupIssues.length) {
-                                rankBeforeIssue = targetGroupIssues[position].id;
-                            }
-                            
-                            await rankIssues({
-                                issues: [draggedBoxId],
-                                rankBeforeIssue,
-                                rankAfterIssue
-                            });
-                            console.log(`Updated rank for issue ${draggedBoxId} at position ${position}`);
                         } catch (rankError) {
                             console.error(`Failed to rank issue ${draggedBoxId}:`, rankError);
                         }
