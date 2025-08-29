@@ -11,21 +11,19 @@ import { flagService } from './services/flagService';
 interface BoxItem {
   id: string;
   content: string;
+  issueKey: string;
+  dueDate?: string;
+  assignee?: string;
   color: string;
-  groupId?: string; // To associate with horizontal boxes
-  swimlane: number; // Sprint index (0, 1, 2, etc.)
-}
-
-interface HorizontalBoxItem {
-  id: string;
-  content: string;
-  color: string;
-  key?: string; // Epic key for API calls
+  groupId?: string; // To associate with horizontal boxes (only for issues, not epics)
+  swimlane?: number; // Sprint index (only for issues, not epics)
+  key?: string; // Epic key for API calls (only for epics)
+  epicKey?: string; // Epic key for display (only for epics)
 }
 
 const App = () => {
     // State for horizontal boxes and vertical boxes (populated from API)
-    const [horizontalBoxes, setHorizontalBoxes] = useState<HorizontalBoxItem[]>([]);
+    const [horizontalBoxes, setHorizontalBoxes] = useState<BoxItem[]>([]);
     const [boxes, setBoxes] = useState<BoxItem[]>([]);
     
     const [draggedBoxId, setDraggedBoxId] = useState<string | null>(null);
@@ -135,7 +133,7 @@ const App = () => {
         }
 
         // Update sprint if changed
-        if (currentBox.swimlane !== targetSwimlane && sprints[targetSwimlane]) {
+        if ((currentBox.swimlane ?? 0) !== targetSwimlane && sprints[targetSwimlane]) {
             const targetSprintId = sprints[targetSwimlane].id;
             console.log(`Moving issue ${issueId} to sprint ${targetSprintId}`);
             apiCalls.push(
@@ -169,7 +167,7 @@ const App = () => {
     const findGroupItemIndices = useCallback((boxes: BoxItem[], groupId: string, swimlane: number) => {
         const indices = [];
         for (let i = 0; i < boxes.length; i++) {
-            if (boxes[i].groupId === groupId && boxes[i].swimlane === swimlane) {
+            if (boxes[i].groupId === groupId && (boxes[i].swimlane ?? 0) === swimlane) {
                 indices.push(i);
             }
         }
@@ -179,7 +177,7 @@ const App = () => {
     // Helper function to insert item at position within group
     const insertItemInGroup = useCallback((newBoxes: BoxItem[], draggedBox: BoxItem, targetGroupId: string, targetSwimlane: number, position: number) => {
         const groupItems = newBoxes.filter(
-            box => box.groupId === targetGroupId && box.swimlane === targetSwimlane
+            box => box.groupId === targetGroupId && (box.swimlane ?? 0) === targetSwimlane
         );
         
         if (groupItems.length === 0) {
@@ -274,14 +272,16 @@ const App = () => {
                 
                 // Transform epics to horizontal boxes
                 const epics = Array.isArray(epicsData.values) ? epicsData.values : [];
-                const newHorizontalBoxes: HorizontalBoxItem[] = epics.length > 0 
+                const newHorizontalBoxes: BoxItem[] = epics.length > 0 
                     ? epics.map((epic: any, index: number) => ({
                         id: epic.id.toString(),
                         content: epic.name || epic.summary || `Epic ${index + 1}`,
                         color: epicColors[index % epicColors.length],
-                        key: epic.key // Store epic key for API calls
+                        key: epic.key, // Store epic key for API calls
+                        epicKey: epic.key, // Store epic key for display
+                        issueKey: epic.key || `EPIC-${index + 1}` // Add issueKey for display
                       }))
-                    : [{ id: 'no-epic', content: 'No Epic', color: '#f5f5f5' }];
+                    : [{ id: 'no-epic', content: 'No Epic', color: '#f5f5f5', epicKey: 'NO-EPIC', issueKey: 'NO-EPIC' }];
 
                 setHorizontalBoxes(newHorizontalBoxes);
 
@@ -333,9 +333,12 @@ const App = () => {
                         allIssues.push({
                             id: issue.id || issue.key,
                             content: issue.fields?.summary || issue.key || `Issue ${index + 1}`,
+                            issueKey: issue.key || issue.id,
+                            dueDate: issue.fields?.duedate ? new Date(issue.fields.duedate).toLocaleDateString() : undefined,
+                            assignee: issue.fields?.assignee?.displayName || undefined,
                             color: getIssueColor(issue.fields?.status?.name),
                             groupId: groupId,
-                            swimlane: issue.sprintIndex || 0
+                            swimlane: issue.sprintIndex ?? 0
                         });
                     });
                 } else {
@@ -359,6 +362,9 @@ const App = () => {
                                 allIssues.push({
                                     id: issue.id || issue.key,
                                     content: issue.fields?.summary || issue.key || `Issue ${index + 1}`,
+                                    issueKey: issue.key || issue.id,
+                                    dueDate: issue.fields?.duedate ? new Date(issue.fields.duedate).toLocaleDateString() : undefined,
+                                    assignee: issue.fields?.assignee?.displayName || undefined,
                                     color: getIssueColor(issue.fields?.status?.name),
                                     groupId: epic.id.toString(),
                                     swimlane: swimlane
@@ -391,6 +397,9 @@ const App = () => {
                             allIssues.push({
                                 id: issue.id || issue.key,
                                 content: issue.fields?.summary || issue.key || `Issue ${index + 1}`,
+                                issueKey: issue.key || issue.id,
+                                dueDate: issue.fields?.duedate ? new Date(issue.fields.duedate).toLocaleDateString() : undefined,
+                                assignee: issue.fields?.assignee?.displayName || undefined,
                                 color: getIssueColor(issue.fields?.status?.name),
                                 groupId: groupId,
                                 swimlane: 0 // Default to swimlane 0 for backlog items
@@ -466,7 +475,7 @@ const App = () => {
                         
                         const draggedBox = { ...newBoxes[draggedBoxIndex] };
                         const originalGroupId = draggedBox.groupId;
-                        const originalSwimlane = draggedBox.swimlane;
+                        const originalSwimlane = draggedBox.swimlane ?? 0;
                         
                         newBoxes.splice(draggedBoxIndex, 1);
                         
@@ -475,7 +484,7 @@ const App = () => {
                         
                         if (targetGroupId === originalGroupId && targetSwimlane === originalSwimlane) {
                             const groupItemsAfterRemoval = newBoxes.filter(
-                                box => box.groupId === targetGroupId && box.swimlane === targetSwimlane
+                                box => box.groupId === targetGroupId && (box.swimlane ?? 0) === targetSwimlane
                             );
                             
                             const insertPosition = Math.min(position, groupItemsAfterRemoval.length);
@@ -825,6 +834,7 @@ const App = () => {
                                         <DraggableBox
                                             id={group.id}
                                             content={`${group.content}`}
+                                            issueKey={group.epicKey || group.key || 'EPIC'}
                                             color={group.color}
                                             onDragStart={() => handleDragStart(`horizontal-${group.id}`)}
                                         />
@@ -853,7 +863,7 @@ const App = () => {
                             <div style={{ display: 'flex', flexDirection: 'row', gap: '1px' }}>
                                 {horizontalBoxes.map((group) => {
                                     const groupBoxes = boxes.filter(box => box.groupId === group.id);
-                                    const swimlaneBoxes = groupBoxes.filter(box => box.swimlane === sprintIndex);
+                                    const swimlaneBoxes = groupBoxes.filter(box => (box.swimlane ?? 0) === sprintIndex);
                                     return (
                                         <div key={`swimlane${sprintIndex}-column-${group.id}`} style={{
                                             minWidth: '220px',
@@ -874,8 +884,8 @@ const App = () => {
                                                 <div style={{ 
                                                     display: 'flex', 
                                                     flexDirection: 'column', 
-                                                    gap: '1px',
-                                                    padding: '1px',
+                                                    gap: '2px',
+                                                    padding: '4px',
                                                     background: `${group.color}10`, 
                                                     borderRadius: '6px',
                                                     minHeight: swimlaneBoxes.length ? 'auto' : '100px'
@@ -888,15 +898,27 @@ const App = () => {
                                                                 selected={false}
                                                                 onDrop={handleDrop}
                                                             >
-                                                                <div style={{ height: '8px', width: '100%' }}></div>
+                                                                <div style={{ 
+                                                                    height: '20px', 
+                                                                    width: '100%'
+                                                                }}>
+                                                                </div>
                                                             </DroppableBox>
                                                             {swimlaneBoxes.map((box, index) => (
                                                                 <React.Fragment key={box.id}>
-                                                                    <div style={{ display: 'flex', alignItems: 'center', width: '100%' }}>
-                                                                        <div style={{ width: '8px', height: '100%', backgroundColor: group.color, marginRight: '10px', borderRadius: '2px' }}></div>
+                                                                    <div style={{ 
+                                                                        display: 'flex', 
+                                                                        alignItems: 'flex-start', 
+                                                                        width: '100%', 
+                                                                        margin: '4px 0',
+                                                                        minHeight: '80px'
+                                                                    }}>
                                                                         <DraggableBox
                                                                             id={box.id}
-                                                                            content={box.content}
+                                                                            summary={box.content}
+                                                                            issueKey={box.issueKey}
+                                                                            dueDate={box.dueDate}
+                                                                            assignee={box.assignee}
                                                                             color={box.color}
                                                                             onDragStart={() => handleDragStart(box.id)}
                                                                         />
@@ -907,14 +929,18 @@ const App = () => {
                                                                         selected={false}
                                                                         onDrop={handleDrop}
                                                                     >
-                                                                        <div style={{ height: '8px', width: '100%' }}></div>
+                                                                        <div style={{ 
+                                                                            height: '20px', 
+                                                                            width: '100%',
+                                                                            margin: '4px 0'
+                                                                        }}>
+                                                                        </div>
                                                                     </DroppableBox>
                                                                 </React.Fragment>
                                                             ))}
                                                         </React.Fragment>
                                                     ) : (
-                                                        <div style={{ height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', color: '#999', fontSize: '14px', padding: '2px', textAlign: 'center', border: '2px dashed #ccc', borderRadius: '4px' }}>
-                                                            Drop items here
+                                                        <div style={{ height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80px' }}>
                                                         </div>
                                                     )}
                                                 </div>
