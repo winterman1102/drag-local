@@ -532,6 +532,95 @@ const App = () => {
         setDraggedBoxId(null);
             
         try {
+            // Handle dropping epic onto epic dropzone (epic reordering via dropzones)
+            if (targetId.startsWith('epic-dropzone-') && currentDraggedBoxId.startsWith('horizontal-')) {
+                const draggedGroupId = currentDraggedBoxId.replace('horizontal-', '');
+                const targetPosition = parseInt(targetId.split('-')[2]);
+                
+                console.log(`Epic reordering: dragging ${draggedGroupId} to position ${targetPosition}`);
+                
+                // Update UI immediately (optimistic update)
+                setHorizontalBoxes(prevBoxes => {
+                    const newBoxes = [...prevBoxes];
+                    const draggedBoxIndex = newBoxes.findIndex(box => box.id === draggedGroupId);
+                    
+                    if (draggedBoxIndex === -1) {
+                        console.log("Dragged epic not found:", draggedGroupId);
+                        return prevBoxes;
+                    }
+                    
+                    const draggedBox = newBoxes[draggedBoxIndex];
+                    newBoxes.splice(draggedBoxIndex, 1);
+                    
+                    // Insert at the correct position
+                    const insertPosition = Math.min(targetPosition, newBoxes.length);
+                    newBoxes.splice(insertPosition, 0, draggedBox);
+                    
+                    return newBoxes;
+                });
+                
+                // Update boxes to maintain order consistency
+                setBoxes(prevBoxes => {
+                    const result: BoxItem[] = [];
+                    const updatedHorizontalBoxes = [...horizontalBoxes];
+                    const draggedBoxIndex = updatedHorizontalBoxes.findIndex(box => box.id === draggedGroupId);
+                    
+                    if (draggedBoxIndex !== -1) {
+                        const draggedBox = updatedHorizontalBoxes[draggedBoxIndex];
+                        updatedHorizontalBoxes.splice(draggedBoxIndex, 1);
+                        
+                        const insertPosition = Math.min(targetPosition, updatedHorizontalBoxes.length);
+                        updatedHorizontalBoxes.splice(insertPosition, 0, draggedBox);
+                    }
+                    
+                    // Rebuild boxes array in the new epic order
+                    updatedHorizontalBoxes.forEach(group => {
+                        const groupItems = prevBoxes.filter(box => box.groupId === group.id);
+                        result.push(...groupItems);
+                    });
+                    
+                    return result;
+                });
+
+                // Call API after UI update - use same ranking logic as stories
+                try {
+                    const draggedEpic = horizontalBoxes.find(epic => epic.id === draggedGroupId);
+                    const epicKey = draggedEpic?.key || draggedGroupId;
+                    
+                    // Find epics in the target position for ranking context (same logic as stories)
+                    let rankBeforeIssue = null;
+                    let rankAfterIssue = null;
+                    
+                    if (horizontalBoxes.length > 0) {
+                        // Use only one ranking reference (prefer rankAfterIssue like stories)
+                        if (targetPosition > 0 && horizontalBoxes.length >= targetPosition) {
+                            const afterEpic = horizontalBoxes[targetPosition - 1];
+                            rankAfterIssue = afterEpic.key || afterEpic.id;
+                        } else if (targetPosition < horizontalBoxes.length) {
+                            const beforeEpic = horizontalBoxes[targetPosition];
+                            rankBeforeIssue = beforeEpic.key || beforeEpic.id;
+                        } else {
+                            // Default to ranking after the last item (like stories)
+                            const lastEpic = horizontalBoxes[horizontalBoxes.length - 1];
+                            rankAfterIssue = lastEpic.key || lastEpic.id;
+                        }
+                        
+                        await rankIssues({
+                            issues: [epicKey],
+                            rankBeforeIssue,
+                            rankAfterIssue
+                        });
+                        console.log(`Reordered epic ${epicKey} to position ${targetPosition}`);
+                        flagService.showJiraOperation(true, 'reorder-epic', `Epic successfully repositioned`);
+                    }
+                } catch (apiError) {
+                    console.error('Jira API error for epic reorder via dropzone:', apiError);
+                    flagService.showJiraOperation(false, 'reorder-epic', 'Failed to reorder epic. Please try again.');
+                }
+                
+                return;
+            }
+            
             // Handle dropping onto a dropzone between items
             if (targetId.startsWith('dropzone-') && !currentDraggedBoxId.startsWith('horizontal-')) {
                 const { targetGroupId, targetSwimlane, position } = parseTargetId(targetId);
@@ -699,60 +788,14 @@ const App = () => {
                 return;
             }
             
-            // Handle horizontal box swapping (epic reordering)
+            // Skip epic-to-epic direct swapping - only allow dropzone-based positioning
             if (currentDraggedBoxId.startsWith('horizontal-') && targetId.startsWith('horizontal-')) {
-                const draggedGroupId = currentDraggedBoxId.replace('horizontal-', '');
-                const targetGroupId = targetId.replace('horizontal-', '');
-                
-                // Update UI immediately (optimistic update)
-                setHorizontalBoxes(prevBoxes => {
-                    const newBoxes = [...prevBoxes];
-                    const draggedBoxIndex = newBoxes.findIndex(box => box.id === draggedGroupId);
-                    const targetBoxIndex = newBoxes.findIndex(box => box.id === targetGroupId);
-                    
-                    if (draggedBoxIndex !== -1 && targetBoxIndex !== -1) {
-                        const temp = newBoxes[draggedBoxIndex];
-                        newBoxes[draggedBoxIndex] = newBoxes[targetBoxIndex];
-                        newBoxes[targetBoxIndex] = temp;
-                    }
-                    
-                    return newBoxes;
-                });
-                
-                setBoxes(prevBoxes => {
-                    const result: BoxItem[] = [];
-                    const newHorizontalBoxes = [...horizontalBoxes];
-                    const draggedBoxIndex = newHorizontalBoxes.findIndex(box => box.id === draggedGroupId);
-                    const targetBoxIndex = newHorizontalBoxes.findIndex(box => box.id === targetGroupId);
-                    
-                    if (draggedBoxIndex !== -1 && targetBoxIndex !== -1) {
-                        const temp = newHorizontalBoxes[draggedBoxIndex];
-                        newHorizontalBoxes[draggedBoxIndex] = newHorizontalBoxes[targetBoxIndex];
-                        newHorizontalBoxes[targetBoxIndex] = temp;
-                    }
-                    
-                    newHorizontalBoxes.forEach(group => {
-                        const groupItems = prevBoxes.filter(box => box.groupId === group.id);
-                        result.push(...groupItems);
-                    });
-                    
-                    return result;
-                });
-
-                // Call API after UI update
-                try {
-                    await rankIssues({
-                        issues: [draggedGroupId],
-                        rankBeforeIssue: targetGroupId,
-                        rankAfterIssue: null
-                    });
-                    console.log(`Reordered epic ${draggedGroupId} before ${targetGroupId}`);
-                } catch (apiError) {
-                    console.error('Jira API error for epic reorder:', apiError);
-                    // TODO: Implement rollback logic here if needed
-                }
-            } else if (!targetId.startsWith('dropzone-')) {
-                // Handle individual issue swapping
+                console.log('Direct epic-to-epic dragging is disabled. Use dropzones between epics for positioning.');
+                return;
+            }
+            
+            // Handle individual issue swapping
+            if (!targetId.startsWith('dropzone-') && !currentDraggedBoxId.startsWith('horizontal-')) {
                 const draggedBox = boxes.find(box => box.id === currentDraggedBoxId);
                 const targetBox = boxes.find(box => box.id === targetId);
                 
@@ -957,7 +1000,7 @@ const App = () => {
                                     </DroppableBox>
                                 </div>
                                 
-                                {/* Dropzone after each epic (except the last one) */}
+                                {/* Dropzone after each epic */}
                                 <DroppableBox 
                                     key={`epic-dropzone-${index + 1}`}
                                     id={`epic-dropzone-${index + 1}`}
@@ -966,7 +1009,7 @@ const App = () => {
                                     onCreateNew={handleCreateNew}
                                 >
                                     <div style={{ 
-                                        width: '8px',
+                                        width: '20px',
                                         height: '100%',
                                         minHeight: '120px',
                                         display: 'flex',

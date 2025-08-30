@@ -64,6 +64,7 @@ export const DroppableBox = (props: DroppableBoxProps) => {
     // Check if this is a drop zone
     const isDropZone = id.startsWith('dropzone-');
     const isEpicDropZone = id.startsWith('epic-dropzone-');
+    const isHorizontalBox = id.startsWith('horizontal-');
 
     // Special styling for epic drop zones (vertical)
     if (isEpicDropZone) {
@@ -210,8 +211,8 @@ export const DroppableBox = (props: DroppableBoxProps) => {
                 borderWidth: '3px',
                 borderStyle: 'solid',
                 borderRadius: '5px',
-                borderColor: isInside ? '#1890ff' : props.selected ? '#52c41a' : 'transparent',
-                boxShadow: isInside ? '0 0 8px rgba(24, 144, 255, 0.5)' : 'none',
+                borderColor: (isInside && !isHorizontalBox) ? '#1890ff' : props.selected ? '#52c41a' : 'transparent',
+                boxShadow: (isInside && !isHorizontalBox) ? '0 0 8px rgba(24, 144, 255, 0.5)' : 'none',
                 transition: 'all 0.2s ease-in-out'
             }}
         >
