@@ -38,7 +38,7 @@ export const DraggableBox = ({ onDragStart, color, summary, content, issueKey, d
 
             boxRef.current.style.transition = 'none';
             boxRef.current.style.transform = transform;
-            boxRef.current.style.zIndex = '100';
+            boxRef.current.style.zIndex = '9999';
         },
         [initial]
     );
@@ -79,6 +79,8 @@ export const DraggableBox = ({ onDragStart, color, summary, content, issueKey, d
                 color: '#333',
                 boxSizing: 'border-box',
                 padding: '8px',
+                zIndex: isDragging ? 9999 : 10,
+                position: 'relative',
             }}
         >
             <div style={{ fontWeight: 'bold' }}>{issueKey}</div>
