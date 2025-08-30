@@ -226,6 +226,89 @@ const App = () => {
         return { targetGroupId, targetSwimlane, position };
     }, []);
 
+    // Handle creating new item at specific position
+    const handleCreateNew = useCallback((targetId: string) => {
+        // Handle epic creation
+        if (targetId.startsWith('epic-dropzone-')) {
+            const parts = targetId.split('-');
+            const position = parseInt(parts[2]);
+            
+            let beforeEpicKey = null;
+            let afterEpicKey = null;
+            
+            if (horizontalBoxes.length > 0) {
+                if (position > 0 && horizontalBoxes.length >= position) {
+                    afterEpicKey = horizontalBoxes[position - 1].key || horizontalBoxes[position - 1].id;
+                }
+                if (position < horizontalBoxes.length) {
+                    beforeEpicKey = horizontalBoxes[position].key || horizontalBoxes[position].id;
+                }
+            }
+            
+            console.log(`Create new epic request:`, {
+                targetId,
+                position,
+                beforeEpic: beforeEpicKey,
+                afterEpic: afterEpicKey,
+                currentEpicsCount: horizontalBoxes.length
+            });
+            
+            // TODO: Implement epic creation logic here
+            // This would typically involve:
+            // 1. Opening a modal/form to create the epic
+            // 2. Making API call to create the epic in Jira
+            // 3. Ranking the epic at the correct position
+            
+            return;
+        }
+        
+        // Handle story creation (existing logic)
+        const { targetGroupId, targetSwimlane, position } = parseTargetId(targetId);
+        
+        // Find the epic name for context
+        const targetEpic = horizontalBoxes.find(epic => epic.id === targetGroupId);
+        const epicName = targetEpic?.content || 'Unknown Epic';
+        
+        // Find the sprint name for context
+        const sprintName = sprints[targetSwimlane]?.name || 'No Sprint';
+        
+        // Find issues in the target position for ranking context
+        const targetGroupIssues = boxes.filter(box => 
+            box.groupId === targetGroupId && 
+            box.swimlane === targetSwimlane
+        );
+        
+        let beforeIssueKey = null;
+        let afterIssueKey = null;
+        
+        if (targetGroupIssues.length > 0) {
+            if (position > 0 && targetGroupIssues.length >= position) {
+                afterIssueKey = targetGroupIssues[position - 1].issueKey;
+            }
+            if (position < targetGroupIssues.length) {
+                beforeIssueKey = targetGroupIssues[position].issueKey;
+            }
+        }
+        
+        console.log(`Create new story request:`, {
+            targetId,
+            position,
+            epic: epicName,
+            sprint: sprintName,
+            beforeIssue: beforeIssueKey,
+            afterIssue: afterIssueKey,
+            currentItemsInPosition: targetGroupIssues.length
+        });
+        
+        // TODO: Implement actual item creation logic here
+        // This would typically involve:
+        // 1. Opening a modal/form to create the issue
+        // 2. Making API call to create the issue in Jira
+        // 3. Setting the epic and sprint
+        // 4. Ranking the issue at the correct position
+        
+    }, [parseTargetId, horizontalBoxes, sprints, boxes]);
+
     // Helper function to get color based on issue status
     const getIssueColor = useCallback((status: string) => {
         switch (status?.toLowerCase()) {
@@ -810,49 +893,88 @@ const App = () => {
                         selectedProject={selectedProject} 
                         selectedBoard={selectedBoard} 
                     />
-                    <div style={{ display: 'flex', flexDirection: 'row', gap: '1px', marginBottom: '16px' }}>
-                        {horizontalBoxes.map((group) => (
-                            <div 
-                                key={`header-container-${group.id}`} 
-                                style={{ 
-                                    minWidth: '220px', 
-                                    width: '220px',
-                                    display: 'flex', 
-                                    justifyContent: 'center',
-                                    border: '1px solid #f0f0f0',
-                                    borderRadius: '8px',
-                                    backgroundColor: `${group.color}20`,
-                                    boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
-                                }}
-                            >
-                                <DroppableBox 
-                                    id={`horizontal-${group.id}`}
-                                    selected={draggedBoxId === `horizontal-${group.id}`}
-                                    onDrop={handleDrop}
+                    <div style={{ display: 'flex', flexDirection: 'row', gap: '0px', marginBottom: '16px' }}>
+                        {/* First dropzone before all epics */}
+                        <DroppableBox 
+                            key={`epic-dropzone-start`}
+                            id={`epic-dropzone-0`}
+                            selected={false}
+                            onDrop={handleDrop}
+                            onCreateNew={handleCreateNew}
+                        >
+                            <div style={{ 
+                                width: '8px',
+                                height: '100%',
+                                minHeight: '120px',
+                                display: 'flex',
+                                alignItems: 'center'
+                            }}>
+                            </div>
+                        </DroppableBox>
+                        
+                        {horizontalBoxes.map((group, index) => (
+                            <React.Fragment key={`epic-fragment-${group.id}`}>
+                                <div 
+                                    key={`header-container-${group.id}`} 
+                                    style={{ 
+                                        minWidth: '220px', 
+                                        width: '220px',
+                                        display: 'flex', 
+                                        justifyContent: 'center',
+                                        border: '1px solid #f0f0f0',
+                                        borderRadius: '8px',
+                                        backgroundColor: `${group.color}20`,
+                                        boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
+                                    }}
                                 >
-                                    <div style={{ position: 'relative' }}>
-                                        <DraggableBox
-                                            id={group.id}
-                                            content={`${group.content}`}
-                                            issueKey={group.epicKey || group.key || 'EPIC'}
-                                            color={group.color}
-                                            onDragStart={() => handleDragStart(`horizontal-${group.id}`)}
-                                        />
-                                        <div style={{ 
-                                            position: 'absolute', 
-                                            top: '100%',
-                                            left: '50%',
-                                            transform: 'translateX(-50%)',
-                                            fontSize: '11px',
-                                            color: '#666',
-                                            marginTop: '4px',
-                                            whiteSpace: 'nowrap'
-                                        }}>
-                                            
+                                    <DroppableBox 
+                                        id={`horizontal-${group.id}`}
+                                        selected={draggedBoxId === `horizontal-${group.id}`}
+                                        onDrop={handleDrop}
+                                        onCreateNew={handleCreateNew}
+                                    >
+                                        <div style={{ position: 'relative' }}>
+                                            <DraggableBox
+                                                id={group.id}
+                                                content={`${group.content}`}
+                                                issueKey={group.epicKey || group.key || 'EPIC'}
+                                                color={group.color}
+                                                onDragStart={() => handleDragStart(`horizontal-${group.id}`)}
+                                            />
+                                            <div style={{ 
+                                                position: 'absolute', 
+                                                top: '100%',
+                                                left: '50%',
+                                                transform: 'translateX(-50%)',
+                                                fontSize: '11px',
+                                                color: '#666',
+                                                marginTop: '4px',
+                                                whiteSpace: 'nowrap'
+                                            }}>
+                                                
+                                            </div>
                                         </div>
+                                    </DroppableBox>
+                                </div>
+                                
+                                {/* Dropzone after each epic (except the last one) */}
+                                <DroppableBox 
+                                    key={`epic-dropzone-${index + 1}`}
+                                    id={`epic-dropzone-${index + 1}`}
+                                    selected={false}
+                                    onDrop={handleDrop}
+                                    onCreateNew={handleCreateNew}
+                                >
+                                    <div style={{ 
+                                        width: '8px',
+                                        height: '100%',
+                                        minHeight: '120px',
+                                        display: 'flex',
+                                        alignItems: 'center'
+                                    }}>
                                     </div>
                                 </DroppableBox>
-                            </div>
+                            </React.Fragment>
                         ))}
                     </div>
 
@@ -879,6 +1001,7 @@ const App = () => {
                                                 id={`column-${group.id}-swimlane-${sprintIndex}`}
                                                 selected={false}
                                                 onDrop={handleDrop}
+                                                onCreateNew={handleCreateNew}
                                             >
                                                 <div style={{ 
                                                     display: 'flex', 
@@ -894,6 +1017,7 @@ const App = () => {
                                                                 id={`dropzone-${group.id}-swimlane${sprintIndex}-0`}
                                                                 selected={false}
                                                                 onDrop={handleDrop}
+                                                                onCreateNew={handleCreateNew}
                                                             >
                                                                 <div style={{ 
                                                                     height: '8px', 
@@ -922,6 +1046,7 @@ const App = () => {
                                                                         id={`dropzone-${group.id}-swimlane${sprintIndex}-${index+1}`}
                                                                         selected={false}
                                                                         onDrop={handleDrop}
+                                                                        onCreateNew={handleCreateNew}
                                                                     >
                                                                         <div style={{ 
                                                                             height: '8px', 
