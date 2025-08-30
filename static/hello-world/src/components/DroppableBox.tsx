@@ -45,34 +45,34 @@ export const DroppableBox = (props: DroppableBoxProps) => {
             <div
                 ref={element}
                 style={{
-                    padding: isInside ? '2px 2px' : '1px 1px',
+                    padding: 0,
                     position: 'relative',
                     display: 'flex',
                     justifyContent: 'center',
                     alignItems: 'center',
                     width: '100%',
-                    minHeight: isInside ? '20px' : '12px',
-                    borderWidth: isInside ? '2px' : '0px',
-                    borderStyle: 'dashed',
-                    borderRadius: '4px',
-                    borderColor: isInside ? '#1890ff' : 'transparent',
-                    backgroundColor: isInside ? 'rgba(24, 144, 255, 0.1)' : 'transparent',
-                    transition: 'all 0.2s ease-in-out'
+                    minHeight: '20px', // Larger interaction area for better sensitivity
+                    borderWidth: '0px',
+                    borderStyle: 'solid',
+                    borderRadius: '0px',
+                    borderColor: 'transparent',
+                    backgroundColor: 'transparent',
+                    transition: 'all 0.15s ease-in-out'
                 }}
             >
                 {props.children}
-                {isInside && (
-                    <div style={{
-                        position: 'absolute',
-                        left: '50%',
-                        top: '50%',
-                        transform: 'translate(-50%, -50%)',
-                        backgroundColor: '#1890ff',
-                        height: '6px',
-                        width: '60%',
-                        borderRadius: '3px'
-                    }} />
-                )}
+                {/* Show thin blue line indicator when dragging over - always present but thin */}
+                <div style={{
+                    position: 'absolute',
+                    left: '0',
+                    top: '50%',
+                    transform: 'translateY(-50%)',
+                    backgroundColor: isInside ? '#1890ff' : 'rgba(24, 144, 255, 0.1)',
+                    height: isInside ? '4px' : '1px',
+                    width: '100%',
+                    borderRadius: '1px',
+                    transition: 'all 0.15s ease-in-out'
+                }} />
             </div>
         );
     }
@@ -82,11 +82,9 @@ export const DroppableBox = (props: DroppableBoxProps) => {
         <div
             ref={element}
             style={{
-                padding: 1,
+                padding: 0,
                 position: 'relative',
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
+                display: 'block',
                 width: '100%',
                 minHeight: '60px',
                 borderWidth: '3px',

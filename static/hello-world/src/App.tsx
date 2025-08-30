@@ -870,7 +870,6 @@ const App = () => {
                                             width: '220px',
                                             border: '1px solid #f0f0f0',
                                             borderRadius: '8px',
-                                            padding: '2px',
                                             backgroundColor: `${group.color}20`,
                                             boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
                                             display: 'flex',
@@ -884,10 +883,8 @@ const App = () => {
                                                 <div style={{ 
                                                     display: 'flex', 
                                                     flexDirection: 'column', 
-                                                    gap: '2px',
-                                                    padding: '4px',
-                                                    background: `${group.color}10`, 
-                                                    borderRadius: '6px',
+                                                    gap: '0px',
+                                                    width: '100%',
                                                     minHeight: swimlaneBoxes.length ? 'auto' : '100px'
                                                 }}>
                                                     {swimlaneBoxes.length > 0 ? (
@@ -899,7 +896,7 @@ const App = () => {
                                                                 onDrop={handleDrop}
                                                             >
                                                                 <div style={{ 
-                                                                    height: '20px', 
+                                                                    height: '8px', 
                                                                     width: '100%'
                                                                 }}>
                                                                 </div>
@@ -907,11 +904,8 @@ const App = () => {
                                                             {swimlaneBoxes.map((box, index) => (
                                                                 <React.Fragment key={box.id}>
                                                                     <div style={{ 
-                                                                        display: 'flex', 
-                                                                        alignItems: 'flex-start', 
-                                                                        width: '100%', 
-                                                                        margin: '4px 0',
-                                                                        minHeight: '80px'
+                                                                        width: '100%',
+                                                                        minHeight: '60px'
                                                                     }}>
                                                                         <DraggableBox
                                                                             id={box.id}
@@ -930,9 +924,8 @@ const App = () => {
                                                                         onDrop={handleDrop}
                                                                     >
                                                                         <div style={{ 
-                                                                            height: '20px', 
-                                                                            width: '100%',
-                                                                            margin: '4px 0'
+                                                                            height: '8px', 
+                                                                            width: '100%'
                                                                         }}>
                                                                         </div>
                                                                     </DroppableBox>
