@@ -4,6 +4,7 @@ import { useDraggable, NormalizedDragEvent } from '@progress/kendo-react-common'
 interface DraggableBoxProps {
     id: string;
     onDragStart: () => void;
+    onDragEnd?: () => void;
     color: string;
     summary?: string;
     content?: string; // For horizontal boxes (epics)
@@ -13,7 +14,7 @@ interface DraggableBoxProps {
     children?: React.ReactNode;
 }
 
-export const DraggableBox = ({ onDragStart, color, summary, content, issueKey, dueDate, assignee }: DraggableBoxProps) => {
+export const DraggableBox = ({ onDragStart, onDragEnd, color, summary, content, issueKey, dueDate, assignee }: DraggableBoxProps) => {
     const [isDragging, setIsDragging] = useState(false);
     const [initial, setInitial] = useState<{ x: number; y: number } | null>(null);
     const boxRef = useRef<HTMLDivElement>(null);
@@ -54,7 +55,12 @@ export const DraggableBox = ({ onDragStart, color, summary, content, issueKey, d
 
         setIsDragging(false);
         setInitial(null);
-    }, []);
+        
+        // Call the parent's onDragEnd callback if provided
+        if (onDragEnd) {
+            onDragEnd();
+        }
+    }, [onDragEnd]);
 
     useDraggable(boxRef, {
         onDragStart: handleDragStart,

@@ -463,6 +463,13 @@ const App = () => {
         });
     }, []);
 
+    // Reset drag state when drag ends (for cases where drop doesn't occur)
+    const handleDragEnd = useCallback(() => {
+        setDraggedBoxId(null);
+        setIsDraggingEpic(false);
+        setDragIndicator(null);
+    }, []);
+
     // Handle mouse position during epic drag for positioning indicator
     const handleEpicMouseMove = useCallback((e: React.MouseEvent, epicId: string) => {
         if (!isDraggingEpic || !draggedBoxId) return;
@@ -1084,6 +1091,7 @@ const App = () => {
                                                 issueKey={group.epicKey || group.key || 'EPIC'}
                                                 color={group.color}
                                                 onDragStart={() => handleDragStart(`horizontal-${group.id}`)}
+                                                onDragEnd={handleDragEnd}
                                             />
                                         </div>
                                     </DroppableBox>
@@ -1181,6 +1189,7 @@ const App = () => {
                                                                             assignee={box.assignee}
                                                                             color={box.color}
                                                                             onDragStart={() => handleDragStart(box.id)}
+                                                                            onDragEnd={handleDragEnd}
                                                                         />
                                                                     </div>
                                                                     <DroppableBox 
