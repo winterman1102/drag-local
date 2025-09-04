@@ -2,7 +2,7 @@ import React, { useState, useCallback, useEffect } from 'react';
 import { DragAndDrop } from '@progress/kendo-react-common';
 import { DropDownList } from '@progress/kendo-react-dropdowns';
 import { DroppableBox } from './components/DroppableBox';
-import { DraggableBox } from './components/DraggableBox';
+import { DraggableBox } from './components/draggable-box/DraggableBox';
 import { BoardDataLoader, RefreshButton } from './components/loaders';
 import { EpicHeader, SprintHeader } from './components/table-headers';
 import { getProjects, getBoards, getSprints, getEpics, getSprintIssues, getEpicIssues, moveIssuesToSprint, changeIssueEpic, rankIssues } from './api/jira';
@@ -16,6 +16,7 @@ interface BoxItem {
   assignee?: string;
   summary?: string;
   issueType?: string;
+  issueTypeIconUrl?: string;
   status?: string;
   fixVersion?: string;
   priority?: string;
@@ -316,7 +317,9 @@ const App = () => {
                         color: epicColors[index % epicColors.length],
                         key: epic.key, // Store epic key for API calls
                         epicKey: epic.key, // Store epic key for display
-                        issueKey: epic.key || `EPIC-${index + 1}` // Add issueKey for display
+                        issueKey: epic.key || `EPIC-${index + 1}`, // Add issueKey for display
+                        issueType: epic.fields?.issuetype?.name || 'Epic',
+                        issueTypeIconUrl: epic.fields?.issuetype?.iconUrl || undefined
                       }))
                     : [{ id: 'no-epic', content: 'No Epic', color: '#f5f5f5', epicKey: 'NO-EPIC', issueKey: 'NO-EPIC' }];
 
@@ -373,6 +376,7 @@ const App = () => {
                             issueKey: issue.key || issue.id,
                             summary: issue.fields?.summary || undefined,
                             issueType: issue.fields?.issuetype?.name || undefined,
+                            issueTypeIconUrl: issue.fields?.issuetype?.iconUrl || undefined,
                             status: issue.fields?.status?.name || undefined,
                             fixVersion: issue.fields?.fixVersions?.[0]?.name || undefined,
                             priority: issue.fields?.priority?.name || undefined,
@@ -407,6 +411,7 @@ const App = () => {
                                     issueKey: issue.key || issue.id,
                                     summary: issue.fields?.summary || undefined,
                                     issueType: issue.fields?.issuetype?.name || undefined,
+                                    issueTypeIconUrl: issue.fields?.issuetype?.iconUrl || undefined,
                                     status: issue.fields?.status?.name || undefined,
                                     fixVersion: issue.fields?.fixVersions?.[0]?.name || undefined,
                                     priority: issue.fields?.priority?.name || undefined,
@@ -447,6 +452,7 @@ const App = () => {
                                 issueKey: issue.key || issue.id,
                                 summary: issue.fields?.summary || undefined,
                                 issueType: issue.fields?.issuetype?.name || undefined,
+                                issueTypeIconUrl: issue.fields?.issuetype?.iconUrl || undefined,
                                 status: issue.fields?.status?.name || undefined,
                                 fixVersion: issue.fields?.fixVersions?.[0]?.name || undefined,
                                 priority: issue.fields?.priority?.name || undefined,
@@ -1246,7 +1252,8 @@ const App = () => {
                                                 id={group.id}
                                                 content={`${group.content}`}
                                                 issueKey={group.epicKey || group.key || 'EPIC'}
-                                                color={group.color}
+                                                issueType={group.issueType}
+                                                issueTypeIconUrl={group.issueTypeIconUrl}
                                                 onDragStart={() => handleDragStart(`horizontal-${group.id}`)}
                                                 onDragEnd={handleDragEnd}
                                             />
@@ -1356,10 +1363,10 @@ const App = () => {
                                                                                 dueDate={box.dueDate}
                                                                                 assignee={box.assignee}
                                                                                 issueType={box.issueType}
+                                                                                issueTypeIconUrl={box.issueTypeIconUrl}
                                                                                 status={box.status}
                                                                                 fixVersion={box.fixVersion}
                                                                                 priority={box.priority}
-                                                                                color={box.color}
                                                                                 onDragStart={() => handleDragStart(box.id)}
                                                                                 onDragEnd={handleDragEnd}
                                                                             />
