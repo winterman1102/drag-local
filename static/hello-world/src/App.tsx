@@ -27,6 +27,31 @@ const App = () => {
     const [boxes, setBoxes] = useState<BoxItem[]>([]);
     
     const [draggedBoxId, setDraggedBoxId] = useState<string | null>(null);
+    const [dragIndicator, setDragIndicator] = useState<{epicId: string, position: 'before' | 'after'} | null>(null);
+    const [isDraggingEpic, setIsDraggingEpic] = useState(false);
+
+    // Reset drag state when dragging is cancelled
+    useEffect(() => {
+        const handleDragEnd = () => {
+            if (isDraggingEpic) {
+                setDragIndicator(null);
+                setIsDraggingEpic(false);
+            }
+        };
+
+        document.addEventListener('dragend', handleDragEnd);
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && isDraggingEpic) {
+                setDragIndicator(null);
+                setIsDraggingEpic(false);
+                setDraggedBoxId(null);
+            }
+        });
+
+        return () => {
+            document.removeEventListener('dragend', handleDragEnd);
+        };
+    }, [isDraggingEpic]);
 
     // State for project and board selections
     const [selectedProject, setSelectedProject] = useState<any>(null);
@@ -227,88 +252,6 @@ const App = () => {
     }, []);
 
     // Handle creating new item at specific position
-    const handleCreateNew = useCallback((targetId: string) => {
-        // Handle epic creation
-        if (targetId.startsWith('epic-dropzone-')) {
-            const parts = targetId.split('-');
-            const position = parseInt(parts[2]);
-            
-            let beforeEpicKey = null;
-            let afterEpicKey = null;
-            
-            if (horizontalBoxes.length > 0) {
-                if (position > 0 && horizontalBoxes.length >= position) {
-                    afterEpicKey = horizontalBoxes[position - 1].key || horizontalBoxes[position - 1].id;
-                }
-                if (position < horizontalBoxes.length) {
-                    beforeEpicKey = horizontalBoxes[position].key || horizontalBoxes[position].id;
-                }
-            }
-            
-            console.log(`Create new epic request:`, {
-                targetId,
-                position,
-                beforeEpic: beforeEpicKey,
-                afterEpic: afterEpicKey,
-                currentEpicsCount: horizontalBoxes.length
-            });
-            
-            // TODO: Implement epic creation logic here
-            // This would typically involve:
-            // 1. Opening a modal/form to create the epic
-            // 2. Making API call to create the epic in Jira
-            // 3. Ranking the epic at the correct position
-            
-            return;
-        }
-        
-        // Handle story creation (existing logic)
-        const { targetGroupId, targetSwimlane, position } = parseTargetId(targetId);
-        
-        // Find the epic name for context
-        const targetEpic = horizontalBoxes.find(epic => epic.id === targetGroupId);
-        const epicName = targetEpic?.content || 'Unknown Epic';
-        
-        // Find the sprint name for context
-        const sprintName = sprints[targetSwimlane]?.name || 'No Sprint';
-        
-        // Find issues in the target position for ranking context
-        const targetGroupIssues = boxes.filter(box => 
-            box.groupId === targetGroupId && 
-            box.swimlane === targetSwimlane
-        );
-        
-        let beforeIssueKey = null;
-        let afterIssueKey = null;
-        
-        if (targetGroupIssues.length > 0) {
-            if (position > 0 && targetGroupIssues.length >= position) {
-                afterIssueKey = targetGroupIssues[position - 1].issueKey;
-            }
-            if (position < targetGroupIssues.length) {
-                beforeIssueKey = targetGroupIssues[position].issueKey;
-            }
-        }
-        
-        console.log(`Create new story request:`, {
-            targetId,
-            position,
-            epic: epicName,
-            sprint: sprintName,
-            beforeIssue: beforeIssueKey,
-            afterIssue: afterIssueKey,
-            currentItemsInPosition: targetGroupIssues.length
-        });
-        
-        // TODO: Implement actual item creation logic here
-        // This would typically involve:
-        // 1. Opening a modal/form to create the issue
-        // 2. Making API call to create the issue in Jira
-        // 3. Setting the epic and sprint
-        // 4. Ranking the issue at the correct position
-        
-    }, [parseTargetId, horizontalBoxes, sprints, boxes]);
-
     // Helper function to get color based on issue status
     const getIssueColor = useCallback((status: string) => {
         switch (status?.toLowerCase()) {
@@ -516,8 +459,33 @@ const App = () => {
         // Use requestAnimationFrame to prevent UI freeze during drag start
         window.requestAnimationFrame(() => {
             setDraggedBoxId(id);
+            setIsDraggingEpic(id.startsWith('horizontal-'));
         });
     }, []);
+
+    // Handle mouse position during epic drag for positioning indicator
+    const handleEpicMouseMove = useCallback((e: React.MouseEvent, epicId: string) => {
+        if (!isDraggingEpic || !draggedBoxId) return;
+        
+        // Don't show indicator when hovering over the epic being dragged
+        const draggedEpicId = draggedBoxId.replace('horizontal-', '');
+        if (epicId === draggedEpicId) return;
+        
+        const rect = e.currentTarget.getBoundingClientRect();
+        const mouseX = e.clientX - rect.left;
+        const halfWidth = rect.width / 2;
+        const position = mouseX < halfWidth ? 'before' : 'after';
+        
+        setDragIndicator({ epicId, position });
+    }, [isDraggingEpic, draggedBoxId]);
+
+    const handleEpicMouseLeave = useCallback((epicId: string) => {
+        return () => {
+            if (isDraggingEpic && dragIndicator?.epicId === epicId) {
+                setDragIndicator(null);
+            }
+        };
+    }, [isDraggingEpic, dragIndicator]);
 
     // Handle dropping a box onto another box, drop zone, or empty column
     const handleDrop = useCallback(async (targetId: string) => {
@@ -530,6 +498,8 @@ const App = () => {
         // Store the draggedBoxId and clear it immediately to prevent race conditions
         const currentDraggedBoxId = draggedBoxId;
         setDraggedBoxId(null);
+        setIsDraggingEpic(false);
+        setDragIndicator(null);
             
         try {
             // Handle dropping epic onto epic dropzone (epic reordering via dropzones)
@@ -587,30 +557,37 @@ const App = () => {
                     const draggedEpic = horizontalBoxes.find(epic => epic.id === draggedGroupId);
                     const epicKey = draggedEpic?.key || draggedGroupId;
                     
-                    // Find epics in the target position for ranking context (same logic as stories)
+                    // Find epics in the target position for ranking context - use only one reference point
                     let rankBeforeIssue = null;
                     let rankAfterIssue = null;
                     
-                    if (horizontalBoxes.length > 0) {
-                        // Use only one ranking reference (prefer rankAfterIssue like stories)
-                        if (targetPosition > 0 && horizontalBoxes.length >= targetPosition) {
-                            const afterEpic = horizontalBoxes[targetPosition - 1];
-                            rankAfterIssue = afterEpic.key || afterEpic.id;
-                        } else if (targetPosition < horizontalBoxes.length) {
-                            const beforeEpic = horizontalBoxes[targetPosition];
-                            rankBeforeIssue = beforeEpic.key || beforeEpic.id;
-                        } else {
-                            // Default to ranking after the last item (like stories)
+                    if (horizontalBoxes.length > 1) {
+                        if (targetPosition === 0) {
+                            // Moving to first position - rank before the current first epic
+                            rankBeforeIssue = horizontalBoxes[0].key || horizontalBoxes[0].id;
+                        } else if (targetPosition >= horizontalBoxes.length) {
+                            // Moving to last position - rank after the current last epic
                             const lastEpic = horizontalBoxes[horizontalBoxes.length - 1];
                             rankAfterIssue = lastEpic.key || lastEpic.id;
+                        } else {
+                            // Moving to middle position - rank after the epic at (targetPosition - 1)
+                            const afterEpic = horizontalBoxes[targetPosition - 1];
+                            rankAfterIssue = afterEpic.key || afterEpic.id;
                         }
+                    }
                         
+                    if (horizontalBoxes.length > 1) {
                         await rankIssues({
                             issues: [epicKey],
                             rankBeforeIssue,
                             rankAfterIssue
                         });
-                        console.log(`Reordered epic ${epicKey} to position ${targetPosition}`);
+                        console.log(`Reordered epic ${epicKey} to position ${targetPosition} with ranking:`, {
+                            rankBeforeIssue,
+                            rankAfterIssue,
+                            totalEpics: horizontalBoxes.length,
+                            method: rankBeforeIssue ? 'rankBefore' : (rankAfterIssue ? 'rankAfter' : 'none')
+                        });
                         flagService.showJiraOperation(true, 'reorder-epic', `Epic successfully repositioned`);
                     }
                 } catch (apiError) {
@@ -702,14 +679,16 @@ const App = () => {
                             let rankAfterIssue = null;
                             
                             if (targetGroupIssues.length > 0) {
-                                // Use only one ranking reference (prefer rankAfterIssue)
-                                if (position > 0 && targetGroupIssues.length >= position) {
-                                    rankAfterIssue = targetGroupIssues[position - 1].id;
-                                } else if (position < targetGroupIssues.length) {
-                                    rankBeforeIssue = targetGroupIssues[position].id;
-                                } else {
-                                    // Default to ranking after the last item
+                                // Use only one ranking reference to avoid conflicts
+                                if (position === 0) {
+                                    // Moving to first position - rank before the current first issue
+                                    rankBeforeIssue = targetGroupIssues[0].id;
+                                } else if (position >= targetGroupIssues.length) {
+                                    // Moving to last position - rank after the current last issue
                                     rankAfterIssue = targetGroupIssues[targetGroupIssues.length - 1].id;
+                                } else {
+                                    // Moving to middle position - rank after the issue at (position - 1)
+                                    rankAfterIssue = targetGroupIssues[position - 1].id;
                                 }
                                 
                                 await rankIssues({
@@ -717,7 +696,11 @@ const App = () => {
                                     rankBeforeIssue,
                                     rankAfterIssue
                                 });
-                                console.log(`Updated rank for issue ${currentDraggedBoxId} at position ${position}`);
+                                console.log(`Updated rank for issue ${currentDraggedBoxId} at position ${position} with ranking:`, {
+                                    rankBeforeIssue,
+                                    rankAfterIssue,
+                                    method: rankBeforeIssue ? 'rankBefore' : (rankAfterIssue ? 'rankAfter' : 'none')
+                                });
                             }
                         } catch (rankError) {
                             console.error(`Failed to rank issue ${currentDraggedBoxId}:`, rankError);
@@ -855,6 +838,102 @@ const App = () => {
         }
     }, [draggedBoxId, horizontalBoxes, boxes, updateJiraIssueLocation, findGroupItemIndices, insertItemInGroup, parseTargetId]);
 
+    // Handle drop on epic (convert to dropzone positioning)
+    const handleEpicDrop = useCallback(async (epicId: string) => {
+        if (!dragIndicator || !draggedBoxId || !draggedBoxId.startsWith('horizontal-')) return;
+        
+        // Find the target epic index
+        const targetEpicIndex = horizontalBoxes.findIndex(epic => epic.id === epicId);
+        if (targetEpicIndex === -1) return;
+
+        const draggedEpicId = draggedBoxId.replace('horizontal-', '');
+        const draggedEpicIndex = horizontalBoxes.findIndex(epic => epic.id === draggedEpicId);
+        if (draggedEpicIndex === -1) return;
+
+        // Calculate the final position based on the indicator
+        let finalPosition = targetEpicIndex;
+        if (dragIndicator.position === 'after') {
+            finalPosition = targetEpicIndex + 1;
+        }
+        
+        // Adjust position if dragging from before the target
+        if (draggedEpicIndex < targetEpicIndex) {
+            finalPosition--;
+        }
+
+        console.log(`Epic drop: dragging ${draggedEpicId} from position ${draggedEpicIndex} to position ${finalPosition} (${dragIndicator.position} ${epicId})`);
+
+        // Reset drag state
+        setDraggedBoxId(null);
+        setIsDraggingEpic(false);
+        setDragIndicator(null);
+
+        // Update UI immediately (optimistic update)
+        setHorizontalBoxes(prevBoxes => {
+            const newBoxes = [...prevBoxes];
+            const draggedBox = newBoxes[draggedEpicIndex];
+            
+            // Remove from old position
+            newBoxes.splice(draggedEpicIndex, 1);
+            
+            // Insert at new position
+            newBoxes.splice(finalPosition, 0, draggedBox);
+            
+            return newBoxes;
+        });
+
+        try {
+            const draggedEpic = horizontalBoxes[draggedEpicIndex];
+            const epicKey = draggedEpic.key || draggedEpic.id;
+
+            // Calculate ranking - use only one reference point to avoid conflicts
+            let rankBeforeIssue = null;
+            let rankAfterIssue = null;
+            
+            if (horizontalBoxes.length > 1) {
+                // Create a copy without the dragged epic to get the correct target array
+                const epicsWithoutDragged = [...horizontalBoxes];
+                epicsWithoutDragged.splice(draggedEpicIndex, 1);
+                
+                if (finalPosition === 0) {
+                    // Moving to first position - rank before the current first epic
+                    if (epicsWithoutDragged.length > 0) {
+                        rankBeforeIssue = epicsWithoutDragged[0].key || epicsWithoutDragged[0].id;
+                    }
+                } else if (finalPosition >= epicsWithoutDragged.length) {
+                    // Moving to last position - rank after the current last epic
+                    if (epicsWithoutDragged.length > 0) {
+                        rankAfterIssue = epicsWithoutDragged[epicsWithoutDragged.length - 1].key || epicsWithoutDragged[epicsWithoutDragged.length - 1].id;
+                    }
+                } else {
+                    // Moving to middle position - rank after the epic at (finalPosition - 1)
+                    const afterEpic = epicsWithoutDragged[finalPosition - 1];
+                    rankAfterIssue = afterEpic.key || afterEpic.id;
+                }
+            }
+
+            await rankIssues({
+                issues: [epicKey],
+                rankBeforeIssue,
+                rankAfterIssue
+            });
+
+            console.log(`Reordered epic ${epicKey} to position ${finalPosition} with ranking:`, {
+                rankBeforeIssue,
+                rankAfterIssue,
+                method: rankBeforeIssue ? 'rankBefore' : (rankAfterIssue ? 'rankAfter' : 'none')
+            });
+            flagService.showJiraOperation(true, 'reorder-epic', `Epic successfully repositioned`);
+
+        } catch (error) {
+            console.error('Epic reorder error:', error);
+            flagService.showJiraOperation(false, 'reorder-epic', 'Failed to reorder epic. Please try again.');
+            
+            // Revert UI changes on error
+            loadJiraData();
+        }
+    }, [dragIndicator, draggedBoxId, horizontalBoxes, loadJiraData]);
+
     return (
         <div style={{ padding: '2px', maxWidth: '1200px', margin: '0 auto' }}>
             {/* Project and Board Selection */}
@@ -936,17 +1015,22 @@ const App = () => {
                         selectedProject={selectedProject} 
                         selectedBoard={selectedBoard} 
                     />
-                    <div style={{ display: 'flex', flexDirection: 'row', gap: '0px', marginBottom: '16px' }}>
+                    <div style={{ 
+                        display: 'flex', 
+                        flexDirection: 'row', 
+                        gap: '0px', 
+                        marginBottom: '16px',
+                        overflowX: 'auto'
+                    }}>
                         {/* First dropzone before all epics */}
                         <DroppableBox 
                             key={`epic-dropzone-start`}
                             id={`epic-dropzone-0`}
                             selected={false}
                             onDrop={handleDrop}
-                            onCreateNew={handleCreateNew}
                         >
                             <div style={{ 
-                                width: '8px',
+                                width: '2px',
                                 height: '100%',
                                 minHeight: '120px',
                                 display: 'flex',
@@ -955,10 +1039,25 @@ const App = () => {
                             </div>
                         </DroppableBox>
                         
-                        {horizontalBoxes.map((group, index) => (
+                        {horizontalBoxes.map((group) => (
                             <React.Fragment key={`epic-fragment-${group.id}`}>
+                                {/* Show before indicator */}
+                                {dragIndicator?.epicId === group.id && dragIndicator?.position === 'before' && (
+                                    <div style={{
+                                        width: '3px',
+                                        height: '100%',
+                                        minHeight: '120px',
+                                        backgroundColor: '#1890ff',
+                                        borderRadius: '1px',
+                                        boxShadow: '0 0 8px rgba(24, 144, 255, 0.5)',
+                                        transition: 'all 0.15s ease-in-out'
+                                    }} />
+                                )}
+                                
                                 <div 
-                                    key={`header-container-${group.id}`} 
+                                    key={`header-container-${group.id}`}
+                                    onMouseMove={(e) => handleEpicMouseMove(e, group.id)}
+                                    onMouseLeave={handleEpicMouseLeave(group.id)}
                                     style={{ 
                                         minWidth: '220px', 
                                         width: '220px',
@@ -967,14 +1066,16 @@ const App = () => {
                                         border: '1px solid #f0f0f0',
                                         borderRadius: '8px',
                                         backgroundColor: `${group.color}20`,
-                                        boxShadow: '0 2px 8px rgba(0,0,0,0.05)'
+                                        boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
+                                        position: 'relative',
+                                        opacity: draggedBoxId === `horizontal-${group.id}` ? 0.5 : 1,
+                                        transition: 'opacity 0.2s ease'
                                     }}
                                 >
                                     <DroppableBox 
                                         id={`horizontal-${group.id}`}
                                         selected={draggedBoxId === `horizontal-${group.id}`}
-                                        onDrop={handleDrop}
-                                        onCreateNew={handleCreateNew}
+                                        onDrop={() => handleEpicDrop(group.id)}
                                     >
                                         <div style={{ position: 'relative' }}>
                                             <DraggableBox
@@ -984,41 +1085,41 @@ const App = () => {
                                                 color={group.color}
                                                 onDragStart={() => handleDragStart(`horizontal-${group.id}`)}
                                             />
-                                            <div style={{ 
-                                                position: 'absolute', 
-                                                top: '100%',
-                                                left: '50%',
-                                                transform: 'translateX(-50%)',
-                                                fontSize: '11px',
-                                                color: '#666',
-                                                marginTop: '4px',
-                                                whiteSpace: 'nowrap'
-                                            }}>
-                                                
-                                            </div>
                                         </div>
                                     </DroppableBox>
                                 </div>
                                 
-                                {/* Dropzone after each epic */}
-                                <DroppableBox 
-                                    key={`epic-dropzone-${index + 1}`}
-                                    id={`epic-dropzone-${index + 1}`}
-                                    selected={false}
-                                    onDrop={handleDrop}
-                                    onCreateNew={handleCreateNew}
-                                >
-                                    <div style={{ 
-                                        width: '20px',
+                                {/* Show after indicator */}
+                                {dragIndicator?.epicId === group.id && dragIndicator?.position === 'after' && (
+                                    <div style={{
+                                        width: '3px',
                                         height: '100%',
                                         minHeight: '120px',
-                                        display: 'flex',
-                                        alignItems: 'center'
-                                    }}>
-                                    </div>
-                                </DroppableBox>
+                                        backgroundColor: '#1890ff',
+                                        borderRadius: '1px',
+                                        boxShadow: '0 0 8px rgba(24, 144, 255, 0.5)',
+                                        transition: 'all 0.15s ease-in-out'
+                                    }} />
+                                )}
                             </React.Fragment>
                         ))}
+                        
+                        {/* Final dropzone after all epics */}
+                        <DroppableBox 
+                            key={`epic-dropzone-end`}
+                            id={`epic-dropzone-${horizontalBoxes.length}`}
+                            selected={false}
+                            onDrop={handleDrop}
+                        >
+                            <div style={{ 
+                                width: '2px',
+                                height: '100%',
+                                minHeight: '120px',
+                                display: 'flex',
+                                alignItems: 'center'
+                            }}>
+                            </div>
+                        </DroppableBox>
                     </div>
 
                     {/* Dynamic Swimlanes */}
@@ -1044,7 +1145,6 @@ const App = () => {
                                                 id={`column-${group.id}-swimlane-${sprintIndex}`}
                                                 selected={false}
                                                 onDrop={handleDrop}
-                                                onCreateNew={handleCreateNew}
                                             >
                                                 <div style={{ 
                                                     display: 'flex', 
@@ -1060,7 +1160,6 @@ const App = () => {
                                                                 id={`dropzone-${group.id}-swimlane${sprintIndex}-0`}
                                                                 selected={false}
                                                                 onDrop={handleDrop}
-                                                                onCreateNew={handleCreateNew}
                                                             >
                                                                 <div style={{ 
                                                                     height: '8px', 
@@ -1089,7 +1188,6 @@ const App = () => {
                                                                         id={`dropzone-${group.id}-swimlane${sprintIndex}-${index+1}`}
                                                                         selected={false}
                                                                         onDrop={handleDrop}
-                                                                        onCreateNew={handleCreateNew}
                                                                     >
                                                                         <div style={{ 
                                                                             height: '8px', 
