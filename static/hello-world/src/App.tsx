@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useEffect } from 'react';
+import './App.scss';
 import { DragAndDrop } from '@progress/kendo-react-common';
 import { DropDownList } from '@progress/kendo-react-dropdowns';
 import { DroppableBox } from './components/droppable-box/DroppableBox';
@@ -8,24 +9,7 @@ import { EpicHeader, SprintHeader } from './components/table-headers';
 import { getProjects, getBoards, getSprints, getEpics, getSprintIssues, getEpicIssues, moveIssuesToSprint, changeIssueEpic, rankIssues } from './api/jira';
 import { flagService } from './services/flagService';
 
-interface BoxItem {
-  id: string;
-  content: string;
-  issueKey: string;
-  dueDate?: string;
-  assignee?: string;
-  summary?: string;
-  issueType?: string;
-  issueTypeIconUrl?: string;
-  status?: string;
-  fixVersion?: string;
-  priority?: string;
-  color: string;
-  groupId?: string; // To associate with horizontal boxes (only for issues, not epics)
-  swimlane?: number; // Sprint index (only for issues, not epics)
-  key?: string; // Epic key for API calls (only for epics)
-  epicKey?: string; // Epic key for display (only for epics)
-}
+import type { BoxItem } from './interfaces/BoxItem';
 
 const App = () => {
     // State for horizontal boxes and vertical boxes (populated from API)
@@ -1107,19 +1091,11 @@ const App = () => {
     }, [dragIndicator, draggedBoxId, horizontalBoxes, loadJiraData]);
 
     return (
-        <div style={{ padding: '2px', maxWidth: '1200px', margin: '0 auto' }}>
+    <div className="app-container">
             {/* Project and Board Selection */}
-            <div style={{ 
-                display: 'flex', 
-                gap: '20px', 
-                marginBottom: '20px', 
-                padding: '16px',
-                backgroundColor: '#f8f9fa',
-                borderRadius: '8px',
-                alignItems: 'center'
-            }}>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <label style={{ fontSize: '14px', fontWeight: '600', color: '#333' }}>
+            <div className="project-board-selection">
+                <div className="dropdown-group">
+                    <label className="dropdown-label">
                         Select Project:
                     </label>
                     <DropDownList
@@ -1140,11 +1116,11 @@ const App = () => {
                     />
                 </div>
                 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                    <label style={{ fontSize: '14px', fontWeight: '600', color: '#333' }}>
+                <div className="dropdown-group">
+                    <label className="dropdown-label">
                         Select Board:
                     </label>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <div className="board-dropdown-row">
                         <DropDownList
                             data={availableBoards}
                             textField="name"
@@ -1187,13 +1163,7 @@ const App = () => {
                         selectedProject={selectedProject} 
                         selectedBoard={selectedBoard} 
                     />
-                    <div style={{ 
-                        display: 'flex', 
-                        flexDirection: 'row', 
-                        gap: '0px', 
-                        marginBottom: '16px',
-                        overflowX: 'auto'
-                    }}>
+                    <div className="epic-header-row">
                         {/* First dropzone before all epics */}
                         <DroppableBox 
                             key={`epic-dropzone-start`}
@@ -1201,46 +1171,22 @@ const App = () => {
                             selected={false}
                             onDrop={handleDrop}
                         >
-                            <div style={{ 
-                                width: '2px',
-                                height: '100%',
-                                minHeight: '120px',
-                                display: 'flex',
-                                alignItems: 'center'
-                            }}>
-                            </div>
+                            <div className="epic-dropzone"></div>
                         </DroppableBox>
                         
                         {horizontalBoxes.map((group) => (
                             <React.Fragment key={`epic-fragment-${group.id}`}>
                                 {/* Show before indicator */}
                                 {dragIndicator?.epicId === group.id && dragIndicator?.position === 'before' && (
-                                    <div style={{
-                                        width: '3px',
-                                        height: '100%',
-                                        minHeight: '120px',
-                                        backgroundColor: '#1890ff',
-                                        borderRadius: '1px',
-                                        boxShadow: '0 0 8px rgba(24, 144, 255, 0.5)',
-                                        transition: 'all 0.15s ease-in-out'
-                                    }} />
+                                    <div className="epic-indicator" />
                                 )}
                                 
                                 <div 
                                     key={`header-container-${group.id}`}
                                     onMouseMove={(e) => handleEpicMouseMove(e, group.id)}
                                     onMouseLeave={handleEpicMouseLeave(group.id)}
-                                    style={{ 
-                                        minWidth: '220px', 
-                                        width: '220px',
-                                        display: 'flex', 
-                                        justifyContent: 'center',
-                                        border: '1px solid #f0f0f0',
-                                        borderRadius: '8px',
-                                        backgroundColor: `${group.color}20`,
-                                        boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
-                                        position: 'relative'
-                                    }}
+                                    className="epic-header-box"
+                                    style={{ backgroundColor: `${group.color}20` }}
                                 >
                                     <DroppableBox 
                                         id={`horizontal-${group.id}`}
@@ -1263,15 +1209,7 @@ const App = () => {
                                 
                                 {/* Show after indicator */}
                                 {dragIndicator?.epicId === group.id && dragIndicator?.position === 'after' && (
-                                    <div style={{
-                                        width: '3px',
-                                        height: '100%',
-                                        minHeight: '120px',
-                                        backgroundColor: '#1890ff',
-                                        borderRadius: '1px',
-                                        boxShadow: '0 0 8px rgba(24, 144, 255, 0.5)',
-                                        transition: 'all 0.15s ease-in-out'
-                                    }} />
+                                    <div className="epic-indicator" />
                                 )}
                             </React.Fragment>
                         ))}
@@ -1283,14 +1221,7 @@ const App = () => {
                             selected={false}
                             onDrop={handleDrop}
                         >
-                            <div style={{ 
-                                width: '2px',
-                                height: '100%',
-                                minHeight: '120px',
-                                display: 'flex',
-                                alignItems: 'center'
-                            }}>
-                            </div>
+                            <div className="epic-dropzone"></div>
                         </DroppableBox>
                     </div>
 
@@ -1298,7 +1229,7 @@ const App = () => {
                     {sprints.map((sprint, sprintIndex) => (
                         <React.Fragment key={`swimlane-${sprintIndex}`}>
                             <SprintHeader sprintName={sprint.name} />
-                            <div style={{ display: 'flex', flexDirection: 'row', gap: '1px' }}>
+                            <div className="swimlane-row">
                                 {horizontalBoxes.map((group) => {
                                     const groupBoxes = boxes.filter(box => box.groupId === group.id);
                                     const swimlaneBoxes = groupBoxes.filter(box => (box.swimlane ?? 0) === sprintIndex);
