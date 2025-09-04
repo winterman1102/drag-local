@@ -1316,22 +1316,10 @@ const App = () => {
                                                     flexDirection: 'column', 
                                                     gap: '0px',
                                                     width: '100%',
-                                                    minHeight: swimlaneBoxes.length ? 'auto' : '100px'
+                                                    minHeight: swimlaneBoxes.length ? 'auto' : '200px'
                                                 }}>
                                                     {swimlaneBoxes.length > 0 ? (
                                                         <React.Fragment key={`group-${group.id}-swimlane${sprintIndex}-items`}>
-                                                            <DroppableBox 
-                                                                key={`dropzone-${group.id}-swimlane${sprintIndex}-top`}
-                                                                id={`dropzone-${group.id}-swimlane${sprintIndex}-0`}
-                                                                selected={false}
-                                                                onDrop={handleDrop}
-                                                            >
-                                                                <div style={{ 
-                                                                    height: '8px', 
-                                                                    width: '100%'
-                                                                }}>
-                                                                </div>
-                                                            </DroppableBox>
                                                             {swimlaneBoxes.map((box) => (
                                                                 <React.Fragment key={box.id}>
                                                                     {/* Show before indicator */}
@@ -1394,7 +1382,15 @@ const App = () => {
                                                             ))}
                                                         </React.Fragment>
                                                     ) : (
-                                                        <div style={{ height: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '80px' }}>
+                                                        <div style={{ 
+                                                            height: '100%', 
+                                                            display: 'flex', 
+                                                            justifyContent: 'center', 
+                                                            alignItems: 'center', 
+                                                            minHeight: '200px',
+                                                            borderRadius: '8px',
+                                                            transition: 'all 0.2s ease'
+                                                        }}>
                                                         </div>
                                                     )}
                                                 </div>

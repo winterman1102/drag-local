@@ -78,7 +78,10 @@ This is a Jira-integrated drag-and-drop task management application built with R
 
 #### D. Drop onto Column (Empty Column)
 - **Target ID Pattern**: `column-{groupId}-swimlane-{n}`
-- **API Calls**: Same as dropzone but position defaults to end of column
+- **Drop Area**: Entire column area (200px minimum height) for easy targeting
+- **Visual Feedback**: Dashed border and hint text appear when dragging stories
+- **API Calls**: Same epic/sprint/ranking logic as hover approach
+- **User Experience**: Large, intuitive drop target for empty columns
 
 ## API Integration Points
 
@@ -217,3 +220,4 @@ All fields are extracted from Jira API response `issue.fields` object:
 - **Hover Threshold**: 50% of item height/width determines before/after positioning for both epics and stories
 - **Mouse Event Handling**: Dragging elements disable pointer events to allow positioning indicators to work properly
 - **Glow Effect**: Positioning indicators include subtle box-shadow for better visibility
+- **Clean Visual Design**: No borders around cards during drag - only clean line indicators for precise drop positioning
