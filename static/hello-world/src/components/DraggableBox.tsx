@@ -11,10 +11,14 @@ interface DraggableBoxProps {
     issueKey?: string;
     dueDate?: string;
     assignee?: string;
+    issueType?: string;
+    status?: string;
+    fixVersion?: string;
+    priority?: string;
     children?: React.ReactNode;
 }
 
-export const DraggableBox = ({ onDragStart, onDragEnd, color, summary, content, issueKey, dueDate, assignee }: DraggableBoxProps) => {
+export const DraggableBox = ({ onDragStart, onDragEnd, color, summary, content, issueKey, dueDate, assignee, issueType, status, fixVersion, priority }: DraggableBoxProps) => {
     const [isDragging, setIsDragging] = useState(false);
     const [initial, setInitial] = useState<{ x: number; y: number } | null>(null);
     const boxRef = useRef<HTMLDivElement>(null);
@@ -92,14 +96,38 @@ export const DraggableBox = ({ onDragStart, onDragEnd, color, summary, content, 
                 pointerEvents: isDragging ? 'none' : 'auto'
             }}
         >
-            <div style={{ fontWeight: 'bold' }}>{issueKey}</div>
-            <div>{displayText}</div>
-            {!isEpicBox && (dueDate || assignee) && (
-                <div style={{ fontSize: '10px', color: '#666' }}>
-                    {dueDate && <span>Due: {dueDate}</span>}
-                    {dueDate && assignee && <span> | </span>}
-                    {assignee && <span>{assignee}</span>}
-                </div>
+            <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>{issueKey}</div>
+            <div style={{ marginBottom: '4px' }}>{displayText}</div>
+            {!isEpicBox && (
+                <>
+                    {issueType && (
+                        <div style={{ fontSize: '10px', color: '#666', marginBottom: '2px' }}>
+                            <strong>Type:</strong> {issueType}
+                        </div>
+                    )}
+                    {status && (
+                        <div style={{ fontSize: '10px', color: '#666', marginBottom: '2px' }}>
+                            <strong>Status:</strong> {status}
+                        </div>
+                    )}
+                    {priority && (
+                        <div style={{ fontSize: '10px', color: '#666', marginBottom: '2px' }}>
+                            <strong>Priority:</strong> {priority}
+                        </div>
+                    )}
+                    {fixVersion && (
+                        <div style={{ fontSize: '10px', color: '#666', marginBottom: '2px' }}>
+                            <strong>Fix Version:</strong> {fixVersion}
+                        </div>
+                    )}
+                    {(assignee || dueDate) && (
+                        <div style={{ fontSize: '10px', color: '#666', marginTop: '2px' }}>
+                            {assignee && <span><strong>Assignee:</strong> {assignee}</span>}
+                            {assignee && dueDate && <span> | </span>}
+                            {dueDate && <span><strong>Due:</strong> {dueDate}</span>}
+                        </div>
+                    )}
+                </>
             )}
         </div>
     );

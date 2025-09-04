@@ -14,6 +14,11 @@ interface BoxItem {
   issueKey: string;
   dueDate?: string;
   assignee?: string;
+  summary?: string;
+  issueType?: string;
+  status?: string;
+  fixVersion?: string;
+  priority?: string;
   color: string;
   groupId?: string; // To associate with horizontal boxes (only for issues, not epics)
   swimlane?: number; // Sprint index (only for issues, not epics)
@@ -28,6 +33,7 @@ const App = () => {
     
     const [draggedBoxId, setDraggedBoxId] = useState<string | null>(null);
     const [dragIndicator, setDragIndicator] = useState<{epicId: string, position: 'before' | 'after'} | null>(null);
+    const [storyDragIndicator, setStoryDragIndicator] = useState<{storyId: string, position: 'before' | 'after'} | null>(null);
     const [isDraggingEpic, setIsDraggingEpic] = useState(false);
 
     // Reset drag state when dragging is cancelled
@@ -37,6 +43,7 @@ const App = () => {
                 setDragIndicator(null);
                 setIsDraggingEpic(false);
             }
+            setStoryDragIndicator(null);
         };
 
         document.addEventListener('dragend', handleDragEnd);
@@ -46,12 +53,16 @@ const App = () => {
                 setIsDraggingEpic(false);
                 setDraggedBoxId(null);
             }
+            if (e.key === 'Escape' && storyDragIndicator) {
+                setStoryDragIndicator(null);
+                setDraggedBoxId(null);
+            }
         });
 
         return () => {
             document.removeEventListener('dragend', handleDragEnd);
         };
-    }, [isDraggingEpic]);
+    }, [isDraggingEpic, storyDragIndicator]);
 
     // State for project and board selections
     const [selectedProject, setSelectedProject] = useState<any>(null);
@@ -360,6 +371,11 @@ const App = () => {
                             id: issue.id || issue.key,
                             content: issue.fields?.summary || issue.key || `Issue ${index + 1}`,
                             issueKey: issue.key || issue.id,
+                            summary: issue.fields?.summary || undefined,
+                            issueType: issue.fields?.issuetype?.name || undefined,
+                            status: issue.fields?.status?.name || undefined,
+                            fixVersion: issue.fields?.fixVersions?.[0]?.name || undefined,
+                            priority: issue.fields?.priority?.name || undefined,
                             dueDate: issue.fields?.duedate ? new Date(issue.fields.duedate).toLocaleDateString() : undefined,
                             assignee: issue.fields?.assignee?.displayName || undefined,
                             color: getIssueColor(issue.fields?.status?.name),
@@ -389,6 +405,11 @@ const App = () => {
                                     id: issue.id || issue.key,
                                     content: issue.fields?.summary || issue.key || `Issue ${index + 1}`,
                                     issueKey: issue.key || issue.id,
+                                    summary: issue.fields?.summary || undefined,
+                                    issueType: issue.fields?.issuetype?.name || undefined,
+                                    status: issue.fields?.status?.name || undefined,
+                                    fixVersion: issue.fields?.fixVersions?.[0]?.name || undefined,
+                                    priority: issue.fields?.priority?.name || undefined,
                                     dueDate: issue.fields?.duedate ? new Date(issue.fields.duedate).toLocaleDateString() : undefined,
                                     assignee: issue.fields?.assignee?.displayName || undefined,
                                     color: getIssueColor(issue.fields?.status?.name),
@@ -424,6 +445,11 @@ const App = () => {
                                 id: issue.id || issue.key,
                                 content: issue.fields?.summary || issue.key || `Issue ${index + 1}`,
                                 issueKey: issue.key || issue.id,
+                                summary: issue.fields?.summary || undefined,
+                                issueType: issue.fields?.issuetype?.name || undefined,
+                                status: issue.fields?.status?.name || undefined,
+                                fixVersion: issue.fields?.fixVersions?.[0]?.name || undefined,
+                                priority: issue.fields?.priority?.name || undefined,
                                 dueDate: issue.fields?.duedate ? new Date(issue.fields.duedate).toLocaleDateString() : undefined,
                                 assignee: issue.fields?.assignee?.displayName || undefined,
                                 color: getIssueColor(issue.fields?.status?.name),
@@ -468,6 +494,7 @@ const App = () => {
         setDraggedBoxId(null);
         setIsDraggingEpic(false);
         setDragIndicator(null);
+        setStoryDragIndicator(null);
     }, []);
 
     // Handle mouse position during epic drag for positioning indicator
@@ -493,6 +520,138 @@ const App = () => {
             }
         };
     }, [isDraggingEpic, dragIndicator]);
+
+    // Handle mouse position during story drag for positioning indicator
+    const handleStoryMouseMove = useCallback((e: React.MouseEvent, storyId: string) => {
+        if (!draggedBoxId || draggedBoxId.startsWith('horizontal-') || isDraggingEpic) return;
+        
+        // Don't show indicator when hovering over the story being dragged
+        if (storyId === draggedBoxId) return;
+        
+        const rect = e.currentTarget.getBoundingClientRect();
+        const mouseY = e.clientY - rect.top;
+        const halfHeight = rect.height / 2;
+        const position = mouseY < halfHeight ? 'before' : 'after';
+        
+        setStoryDragIndicator({ storyId, position });
+    }, [draggedBoxId, isDraggingEpic]);
+
+    const handleStoryMouseLeave = useCallback((storyId: string) => {
+        return () => {
+            if (storyDragIndicator?.storyId === storyId) {
+                setStoryDragIndicator(null);
+            }
+        };
+    }, [storyDragIndicator]);
+
+    // Handle story-to-story drops with hover positioning
+    const handleStoryDrop = useCallback(async (targetStoryId: string) => {
+        if (!draggedBoxId || !storyDragIndicator || draggedBoxId === targetStoryId || draggedBoxId.startsWith('horizontal-')) {
+            setStoryDragIndicator(null);
+            return;
+        }
+
+        // Store the current state
+        const currentDraggedBoxId = draggedBoxId;
+        const currentIndicator = storyDragIndicator;
+        
+        // Clear drag state
+        setDraggedBoxId(null);
+        setStoryDragIndicator(null);
+
+        try {
+            // Find the dragged and target boxes
+            const draggedBox = boxes.find(box => box.id === currentDraggedBoxId);
+            const targetBox = boxes.find(box => box.id === targetStoryId);
+            
+            if (!draggedBox || !targetBox) {
+                console.error('Could not find dragged or target box');
+                return;
+            }
+
+            // Update UI immediately (optimistic update)
+            setBoxes(prevBoxes => {
+                const newBoxes = [...prevBoxes];
+                const draggedBoxIndex = newBoxes.findIndex(box => box.id === currentDraggedBoxId);
+                const targetBoxIndex = newBoxes.findIndex(box => box.id === targetStoryId);
+                
+                if (draggedBoxIndex === -1 || targetBoxIndex === -1) {
+                    return prevBoxes;
+                }
+                
+                // Remove dragged box from current position
+                const boxToMove = { ...newBoxes[draggedBoxIndex] };
+                newBoxes.splice(draggedBoxIndex, 1);
+                
+                // Update the target indices after removal
+                const updatedTargetIndex = targetBoxIndex > draggedBoxIndex ? targetBoxIndex - 1 : targetBoxIndex;
+                
+                // Insert at the correct position based on the indicator
+                const insertIndex = currentIndicator.position === 'before' ? updatedTargetIndex : updatedTargetIndex + 1;
+                
+                // Update the box to match target's group and swimlane
+                boxToMove.groupId = targetBox.groupId;
+                boxToMove.swimlane = targetBox.swimlane;
+                
+                newBoxes.splice(insertIndex, 0, boxToMove);
+                
+                return newBoxes;
+            });
+
+            // Make API calls for epic/sprint changes if needed
+            if (draggedBox.groupId !== targetBox.groupId) {
+                let epicKey = null;
+                if ((targetBox.groupId || '') !== 'no-epic') {
+                    const targetEpic = horizontalBoxes.find(epic => epic.id === targetBox.groupId);
+                    epicKey = targetEpic?.key || targetBox.groupId;
+                }
+                
+                try {
+                    await changeIssueEpic(currentDraggedBoxId, epicKey);
+                    console.log(`Successfully moved issue ${currentDraggedBoxId} to epic ${epicKey || 'null'}`);
+                } catch (error) {
+                    console.error(`Failed to move issue ${currentDraggedBoxId} to epic ${epicKey}:`, error);
+                    throw error;
+                }
+            }
+            
+            if (draggedBox.swimlane !== targetBox.swimlane) {
+                const targetSprintId = sprints[targetBox.swimlane || 0]?.id;
+                if (targetSprintId) {
+                    try {
+                        await moveIssuesToSprint(targetSprintId, [currentDraggedBoxId]);
+                        console.log(`Successfully moved issue ${currentDraggedBoxId} to sprint ${targetSprintId}`);
+                    } catch (error) {
+                        console.error(`Failed to move issue ${currentDraggedBoxId} to sprint ${targetSprintId}:`, error);
+                        throw error;
+                    }
+                }
+            }
+
+            // Update ranking based on position
+            const rankBeforeIssue = currentIndicator.position === 'before' ? targetStoryId : null;
+            const rankAfterIssue = currentIndicator.position === 'after' ? targetStoryId : null;
+            
+            try {
+                await rankIssues({
+                    issues: [currentDraggedBoxId],
+                    rankBeforeIssue,
+                    rankAfterIssue
+                });
+                console.log(`Ranked story ${currentDraggedBoxId} ${currentIndicator.position} ${targetStoryId}`);
+            } catch (rankError) {
+                console.error(`Failed to rank story ${currentDraggedBoxId}:`, rankError);
+            }
+
+            flagService.showJiraOperation(true, 'move-issue', 'Issue moved successfully');
+            
+        } catch (error) {
+            console.error('Error in story drop:', error);
+            flagService.showJiraOperation(false, 'move-issue', 'Failed to move issue. Please try again.');
+            // Reload data to restore consistent state
+            await loadJiraData();
+        }
+    }, [draggedBoxId, storyDragIndicator, boxes, sprints, horizontalBoxes, loadJiraData]);
 
     // Handle dropping a box onto another box, drop zone, or empty column
     const handleDrop = useCallback(async (targetId: string) => {
@@ -1173,35 +1332,64 @@ const App = () => {
                                                                 }}>
                                                                 </div>
                                                             </DroppableBox>
-                                                            {swimlaneBoxes.map((box, index) => (
+                                                            {swimlaneBoxes.map((box) => (
                                                                 <React.Fragment key={box.id}>
-                                                                    <div style={{ 
-                                                                        width: '100%',
-                                                                        minHeight: '60px'
-                                                                    }}>
-                                                                        <DraggableBox
-                                                                            id={box.id}
-                                                                            summary={box.content}
-                                                                            issueKey={box.issueKey}
-                                                                            dueDate={box.dueDate}
-                                                                            assignee={box.assignee}
-                                                                            color={box.color}
-                                                                            onDragStart={() => handleDragStart(box.id)}
-                                                                            onDragEnd={handleDragEnd}
-                                                                        />
-                                                                    </div>
-                                                                    <DroppableBox 
-                                                                        key={`dropzone-${group.id}-swimlane${sprintIndex}-${index+1}`}
-                                                                        id={`dropzone-${group.id}-swimlane${sprintIndex}-${index+1}`}
+                                                                    {/* Show before indicator */}
+                                                                    {storyDragIndicator?.storyId === box.id && storyDragIndicator?.position === 'before' && (
+                                                                        <div style={{
+                                                                            height: '3px',
+                                                                            width: '100%',
+                                                                            backgroundColor: '#1890ff',
+                                                                            borderRadius: '1px',
+                                                                            boxShadow: '0 0 8px rgba(24, 144, 255, 0.5)',
+                                                                            transition: 'all 0.15s ease-in-out',
+                                                                            margin: '2px 0'
+                                                                        }} />
+                                                                    )}
+                                                                    
+                                                                    <DroppableBox
+                                                                        key={`story-drop-${box.id}`}
+                                                                        id={box.id}
                                                                         selected={false}
-                                                                        onDrop={handleDrop}
+                                                                        onDrop={handleStoryDrop}
                                                                     >
-                                                                        <div style={{ 
-                                                                            height: '8px', 
-                                                                            width: '100%'
-                                                                        }}>
+                                                                        <div 
+                                                                            style={{ 
+                                                                                width: '100%',
+                                                                                minHeight: '60px'
+                                                                            }}
+                                                                            onMouseMove={(e) => handleStoryMouseMove(e, box.id)}
+                                                                            onMouseLeave={handleStoryMouseLeave(box.id)}
+                                                                        >
+                                                                            <DraggableBox
+                                                                                id={box.id}
+                                                                                summary={box.content}
+                                                                                issueKey={box.issueKey}
+                                                                                dueDate={box.dueDate}
+                                                                                assignee={box.assignee}
+                                                                                issueType={box.issueType}
+                                                                                status={box.status}
+                                                                                fixVersion={box.fixVersion}
+                                                                                priority={box.priority}
+                                                                                color={box.color}
+                                                                                onDragStart={() => handleDragStart(box.id)}
+                                                                                onDragEnd={handleDragEnd}
+                                                                            />
                                                                         </div>
                                                                     </DroppableBox>
+                                                                    
+                                                                    {/* Show after indicator */}
+                                                                    {storyDragIndicator?.storyId === box.id && storyDragIndicator?.position === 'after' && (
+                                                                        <div style={{
+                                                                            height: '3px',
+                                                                            width: '100%',
+                                                                            backgroundColor: '#1890ff',
+                                                                            borderRadius: '1px',
+                                                                            boxShadow: '0 0 8px rgba(24, 144, 255, 0.5)',
+                                                                            transition: 'all 0.15s ease-in-out',
+                                                                            margin: '2px 0'
+                                                                        }} />
+                                                                    )}
                                                                 </React.Fragment>
                                                             ))}
                                                         </React.Fragment>

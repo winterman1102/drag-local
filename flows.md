@@ -51,33 +51,34 @@ This is a Jira-integrated drag-and-drop task management application built with R
 - **Trigger**: User starts dragging an item
 - **Function**: `handleDragStart(id)`
 - **Action**: Sets `draggedBoxId` state
+- **Epic Detection**: Sets `isDraggingEpic` for epic items
+- **Story Detection**: Enables story hover indicators for issue items
 
 ### 2. Drop Operations
 
-#### A. Drop onto Dropzone (Between Items)
-- **Target ID Pattern**: `dropzone-{groupId}-swimlane{n}-{position}`
-- **API Calls**:
-  1. **Epic Change** (if different epic):
-     - `changeIssueEpic(issueId, epicKey)`
-  2. **Sprint Change** (if different sprint):
-     - `moveIssuesToSprint(targetSprintId, [issueId])`
-  3. **Position/Rank Update**:
-     - `rankIssues({ issues: [issueId], rankBeforeIssue, rankAfterIssue })`
+#### A. Epic Reordering (Horizontal Drag)
+- **Hover Strategy**: Mouse position determines before/after positioning
+- **Target ID Pattern**: `horizontal-{groupId}`
+- **Visual Feedback**: Blue vertical lines with 50% hover threshold
+- **API Call**: `rankIssues({ issues: [draggedGroupId], rankBeforeIssue: targetGroupId })`
 
-#### B. Drop onto Column (Empty Column)
+#### B. Story Reordering (Issue-to-Issue Hover)
+- **Hover Strategy**: Similar to epics - 50% threshold for before/after positioning
+- **Target**: Direct story DroppableBox containers
+- **Visual Feedback**: Blue horizontal lines (3px height)
+- **API Calls**:
+  1. **Epic Change** (if different epic): `changeIssueEpic(issueId, epicKey)`
+  2. **Sprint Change** (if different sprint): `moveIssuesToSprint(targetSprintId, [issueId])`
+  3. **Position/Rank Update**: `rankIssues({ issues: [issueId], rankBeforeIssue, rankAfterIssue })`
+
+#### C. Legacy Drop Operations (Dropzones - Fallback)
+- **Target ID Pattern**: `dropzone-{groupId}-swimlane{n}-{position}`
+- **API Calls**: Same epic/sprint/ranking logic as hover approach
+- **Visual**: 8px transparent dropzones between items
+
+#### D. Drop onto Column (Empty Column)
 - **Target ID Pattern**: `column-{groupId}-swimlane-{n}`
 - **API Calls**: Same as dropzone but position defaults to end of column
-
-#### C. Epic Reordering (Horizontal Drag)
-- **Target ID Pattern**: `horizontal-{groupId}`
-- **API Call**: 
-  - `rankIssues({ issues: [draggedGroupId], rankBeforeIssue: targetGroupId })`
-
-#### D. Issue Swapping
-- **Trigger**: Drop issue onto another issue
-- **API Calls**:
-  1. Epic/Sprint changes (if applicable)
-  2. `rankIssues({ issues: [draggedBoxId], rankBeforeIssue: targetId })`
 
 ## API Integration Points
 
@@ -177,6 +178,30 @@ The application uses Atlassian Forge `showFlag` API for user notifications:
   - Blocked: Light red (`#fff1f0`)
   - Default: Light gray (`#f0f0f0`)
 
+## Issue Card Information
+Each issue card displays comprehensive Jira field information:
+
+### Primary Fields:
+- **Issue Key**: Bold display at the top (e.g., "PROJ-123")
+- **Summary**: Main description/title of the issue
+
+### Secondary Fields (displayed when available):
+- **Issue Type**: Type of issue (Story, Bug, Task, etc.)
+- **Status**: Current workflow status
+- **Priority**: Issue priority level
+- **Fix Version**: Target release/fix version
+- **Assignee**: Person assigned to the issue
+- **Due Date**: Due date if set
+
+### Data Source:
+All fields are extracted from Jira API response `issue.fields` object:
+- `issue.fields.issuetype.name` → Issue Type
+- `issue.fields.status.name` → Status  
+- `issue.fields.priority.name` → Priority
+- `issue.fields.fixVersions[0].name` → Fix Version
+- `issue.fields.assignee.displayName` → Assignee
+- `issue.fields.duedate` → Due Date
+
 ## Performance Optimizations
 - Uses `useCallback` for event handlers to prevent unnecessary re-renders
 - `requestAnimationFrame` for drag start to prevent UI freezing
@@ -187,5 +212,8 @@ The application uses Atlassian Forge `showFlag` API for user notifications:
 - **Ghost Effect**: Both epics and stories show 0.5 opacity when being dragged
 - **Consistent Behavior**: All draggable items use the same visual feedback via the `DraggableBox` component
 - **Smooth Transitions**: 0.2s ease transition for opacity changes
-- **Positioning Indicators**: Blue lines show drop positions for epics, visual feedback for valid drop zones
+- **Epic Positioning Indicators**: Blue vertical lines (3px width) show drop positions for epic reordering
+- **Story Positioning Indicators**: Blue horizontal lines (3px height) show drop positions for story reordering
+- **Hover Threshold**: 50% of item height/width determines before/after positioning for both epics and stories
 - **Mouse Event Handling**: Dragging elements disable pointer events to allow positioning indicators to work properly
+- **Glow Effect**: Positioning indicators include subtle box-shadow for better visibility
