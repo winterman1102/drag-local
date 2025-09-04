@@ -1,4 +1,5 @@
 import { useRef, useState, useCallback } from 'react';
+import './DraggableBox.scss';
 import { useDraggable, NormalizedDragEvent } from '@progress/kendo-react-common';
 
 interface DraggableBoxProps {
@@ -107,47 +108,12 @@ export const DraggableBox = ({ onDragStart, onDragEnd, summary, content, issueKe
     return (
         <div
             ref={boxRef}
-            style={{
-                width: '100%',
-                minHeight: '80px',
-                background: '#ffffff',
-                border: '1px solid #ddd',
-                borderRadius: '3px',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'flex-start',
-                alignItems: 'flex-start',
-                cursor: isDragging ? 'grabbing' : 'grab',
-                userSelect: 'none',
-                fontSize: '13px',
-                color: '#172b4d',
-                boxSizing: 'border-box',
-                padding: '8px 12px',
-                zIndex: isDragging ? 9999 : 10,
-                position: 'relative',
-                opacity: isDragging ? 0.5 : 1,
-                transition: 'opacity 0.2s ease, box-shadow 0.15s ease',
-                pointerEvents: isDragging ? 'none' : 'auto',
-                boxShadow: isDragging ? '0 4px 12px rgba(0,0,0,0.15)' : '0 1px 2px rgba(9,30,66,0.25)',
-                marginBottom: '8px'
-            }}
+            className={`draggable-box${isDragging ? ' dragging' : ''}`}
         >
             {/* Issue Type and Key */}
-            <div style={{ 
-                display: 'flex', 
-                alignItems: 'center', 
-                gap: '6px', 
-                marginBottom: '6px',
-                width: '100%'
-            }}>
+            <div className="draggable-box__header">
                 {issueType && (
-                    <div style={{
-                        width: '16px',
-                        height: '16px',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center'
-                    }}>
+                    <div className="draggable-box__icon">
                         <img 
                             src={issueTypeIconUrl} 
                             alt={issueType}
@@ -159,69 +125,46 @@ export const DraggableBox = ({ onDragStart, onDragEnd, summary, content, issueKe
                         />
                     </div>
                 )}
-                <div style={{ 
-                    fontWeight: '500', 
-                    fontSize: '12px', 
-                    color: '#5e6c84',
-                    textTransform: 'uppercase'
-                }}>
+                <div className="draggable-box__key">
                     {issueKey}
                 </div>
                 {priority && (
-                    <div style={{ marginLeft: 'auto' }}>
-                        <div style={{
-                            width: '16px',
-                            height: '16px',
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center'
-                        }}>
+                    <div className="draggable-box__priority">
+                        <div className="draggable-box__icon">
                             {getPriorityIcon(priority)}
                         </div>
                     </div>
                 )}
             </div>
-            
+
             {/* Summary */}
-            <div style={{ 
-                marginBottom: '8px',
-                lineHeight: '1.4',
-                fontSize: '14px',
-                fontWeight: '400',
-                color: '#172b4d'
-            }}>
+            <div className="draggable-box__summary">
                 {displayText}
             </div>
             {/* Details section for all cards (epic and non-epic) */}
             {status && (
                 <span 
+                    className="draggable-box__status"
                     style={{
-                        display: 'inline-block',
-                        padding: '2px 6px',
                         backgroundColor: getStatusColor(status),
-                        color: status?.toLowerCase().includes('progress') ? 'white' : '#333',
-                        borderRadius: '3px',
-                        fontSize: '11px',
-                        fontWeight: 'bold',
-                        textTransform: 'uppercase',
-                        marginBottom: '4px'
+                        color: status?.toLowerCase().includes('progress') ? 'white' : '#333'
                     }}
                 >
                     {status}
                 </span>
             )}
             {priority && (
-                <div style={{ fontSize: '10px', color: '#666', marginBottom: '2px' }}>
+                <div className="draggable-box__priority-detail">
                     <strong>Priority:</strong> {priority}
                 </div>
             )}
             {fixVersion && (
-                <div style={{ fontSize: '10px', color: '#666', marginBottom: '2px' }}>
+                <div className="draggable-box__fix-version">
                     <strong>Fix Version:</strong> {fixVersion}
                 </div>
             )}
             {(assignee || dueDate) && (
-                <div style={{ fontSize: '10px', color: '#666', marginTop: '2px' }}>
+                <div className="draggable-box__details">
                     {assignee && <span><strong>Assignee:</strong> {assignee}</span>}
                     {assignee && dueDate && <span> | </span>}
                     {dueDate && <span><strong>Due:</strong> {dueDate}</span>}

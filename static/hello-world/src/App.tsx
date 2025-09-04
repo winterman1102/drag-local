@@ -1,7 +1,7 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { DragAndDrop } from '@progress/kendo-react-common';
 import { DropDownList } from '@progress/kendo-react-dropdowns';
-import { DroppableBox } from './components/DroppableBox';
+import { DroppableBox } from './components/droppable-box/DroppableBox';
 import { DraggableBox } from './components/draggable-box/DraggableBox';
 import { BoardDataLoader, RefreshButton } from './components/loaders';
 import { EpicHeader, SprintHeader } from './components/table-headers';

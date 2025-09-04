@@ -1,0 +1,71 @@
+.droppable-box {
+  padding: 0;
+  position: relative;
+  display: block;
+  width: 100%;
+  min-height: 60px;
+  border-width: 0px;
+  border-style: solid;
+  border-radius: 5px;
+  border-color: transparent;
+  box-shadow: none;
+  transition: all 0.2s ease-in-out;
+}
+
+.droppable-box__dropzone {
+  padding: 0;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  min-height: 20px;
+  border-width: 0px;
+  border-style: solid;
+  border-radius: 0px;
+  border-color: transparent;
+  background-color: transparent;
+  transition: all 0.15s ease-in-out;
+  cursor: default;
+}
+
+.droppable-box__epic-dropzone {
+  padding: 0;
+  position: relative;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 2px;
+  min-height: 100%;
+  border-width: 0px;
+  border-style: solid;
+  border-radius: 0px;
+  border-color: transparent;
+  background-color: transparent;
+  transition: all 0.15s ease-in-out;
+  cursor: default;
+}
+
+.droppable-box__indicator-horizontal {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  background-color: #1890ff;
+  height: 4px;
+  width: 100%;
+  border-radius: 1px;
+  transition: all 0.15s ease-in-out;
+}
+
+.droppable-box__indicator-vertical {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  background-color: #1890ff;
+  width: 4px;
+  height: 100%;
+  border-radius: 1px;
+  transition: all 0.15s ease-in-out;
+}

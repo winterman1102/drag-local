@@ -1,0 +1,97 @@
+/* DraggableBox.scss */
+
+.draggable-box {
+  width: 100%;
+  min-height: 80px;
+  background: #ffffff;
+  border: 1px solid #ddd;
+  border-radius: 3px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  align-items: flex-start;
+  cursor: grab;
+  user-select: none;
+  font-size: 13px;
+  color: #172b4d;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  z-index: 10;
+  position: relative;
+  opacity: 1;
+  transition: opacity 0.2s ease, box-shadow 0.15s ease;
+  pointer-events: auto;
+  box-shadow: 0 1px 2px rgba(9,30,66,0.25);
+  margin-bottom: 8px;
+}
+
+.draggable-box.dragging {
+  cursor: grabbing;
+  z-index: 9999;
+  opacity: 0.5;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+}
+
+.draggable-box__header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+  width: 100%;
+}
+
+.draggable-box__icon {
+  width: 16px;
+  height: 16px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.draggable-box__key {
+  font-weight: 500;
+  font-size: 12px;
+  color: #5e6c84;
+  text-transform: uppercase;
+}
+
+.draggable-box__priority {
+  margin-left: auto;
+}
+
+.draggable-box__summary {
+  margin-bottom: 8px;
+  line-height: 1.4;
+  font-size: 14px;
+  font-weight: 400;
+  color: #172b4d;
+}
+
+.draggable-box__status {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 3px;
+  font-size: 11px;
+  font-weight: bold;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+
+.draggable-box__priority-detail {
+  font-size: 10px;
+  color: #666;
+  margin-bottom: 2px;
+}
+
+.draggable-box__fix-version {
+  font-size: 10px;
+  color: #666;
+  margin-bottom: 2px;
+}
+
+.draggable-box__details {
+  font-size: 10px;
+  color: #666;
+  margin-top: 2px;
+}
