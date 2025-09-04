@@ -87,6 +87,9 @@ export const DraggableBox = ({ onDragStart, onDragEnd, color, summary, content, 
                 padding: '8px',
                 zIndex: isDragging ? 9999 : 10,
                 position: 'relative',
+                opacity: isDragging ? 0.5 : 1,
+                transition: 'opacity 0.2s ease',
+                pointerEvents: isDragging ? 'none' : 'auto'
             }}
         >
             <div style={{ fontWeight: 'bold' }}>{issueKey}</div>

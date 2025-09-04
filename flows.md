@@ -182,3 +182,10 @@ The application uses Atlassian Forge `showFlag` API for user notifications:
 - `requestAnimationFrame` for drag start to prevent UI freezing
 - Optimistic updates for better user experience
 - Batch API calls where possible
+
+## Drag & Drop Visual Effects
+- **Ghost Effect**: Both epics and stories show 0.5 opacity when being dragged
+- **Consistent Behavior**: All draggable items use the same visual feedback via the `DraggableBox` component
+- **Smooth Transitions**: 0.2s ease transition for opacity changes
+- **Positioning Indicators**: Blue lines show drop positions for epics, visual feedback for valid drop zones
+- **Mouse Event Handling**: Dragging elements disable pointer events to allow positioning indicators to work properly

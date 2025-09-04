@@ -1074,9 +1074,7 @@ const App = () => {
                                         borderRadius: '8px',
                                         backgroundColor: `${group.color}20`,
                                         boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
-                                        position: 'relative',
-                                        opacity: draggedBoxId === `horizontal-${group.id}` ? 0.5 : 1,
-                                        transition: 'opacity 0.2s ease'
+                                        position: 'relative'
                                     }}
                                 >
                                     <DroppableBox 
