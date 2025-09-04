@@ -1074,7 +1074,7 @@ const App = () => {
                                 >
                                     <DroppableBox 
                                         id={`horizontal-${group.id}`}
-                                        selected={draggedBoxId === `horizontal-${group.id}`}
+                                        selected={false}
                                         onDrop={() => handleEpicDrop(group.id)}
                                     >
                                         <div style={{ position: 'relative' }}>

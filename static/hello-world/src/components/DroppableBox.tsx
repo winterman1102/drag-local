@@ -69,18 +69,20 @@ export const DroppableBox = (props: DroppableBoxProps) => {
                 }}
             >
                 {props.children}
-                {/* Show thin blue line indicator when dragging over - vertical line for epics */}
-                <div style={{
-                    position: 'absolute',
-                    top: '0',
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    backgroundColor: isInside ? '#1890ff' : 'rgba(24, 144, 255, 0.1)',
-                    width: isInside ? '4px' : '1px',
-                    height: '100%',
-                    borderRadius: '1px',
-                    transition: 'all 0.15s ease-in-out'
-                }} />
+                {/* Show blue line indicator only when dragging over - vertical line for epics */}
+                {isInside && (
+                    <div style={{
+                        position: 'absolute',
+                        top: '0',
+                        left: '50%',
+                        transform: 'translateX(-50%)',
+                        backgroundColor: '#1890ff',
+                        width: '4px',
+                        height: '100%',
+                        borderRadius: '1px',
+                        transition: 'all 0.15s ease-in-out'
+                    }} />
+                )}
             </div>
         );
     }
@@ -109,18 +111,20 @@ export const DroppableBox = (props: DroppableBoxProps) => {
                 }}
             >
                 {props.children}
-                {/* Show thin blue line indicator when dragging over - always present but thin */}
-                <div style={{
-                    position: 'absolute',
-                    left: '0',
-                    top: '50%',
-                    transform: 'translateY(-50%)',
-                    backgroundColor: isInside ? '#1890ff' : 'rgba(24, 144, 255, 0.1)',
-                    height: isInside ? '4px' : '1px',
-                    width: '100%',
-                    borderRadius: '1px',
-                    transition: 'all 0.15s ease-in-out'
-                }} />
+                {/* Show blue line indicator only when dragging over - horizontal line for stories */}
+                {isInside && (
+                    <div style={{
+                        position: 'absolute',
+                        left: '0',
+                        top: '50%',
+                        transform: 'translateY(-50%)',
+                        backgroundColor: '#1890ff',
+                        height: '4px',
+                        width: '100%',
+                        borderRadius: '1px',
+                        transition: 'all 0.15s ease-in-out'
+                    }} />
+                )}
             </div>
         );
     }
