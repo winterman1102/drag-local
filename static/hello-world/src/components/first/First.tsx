@@ -1,15 +1,15 @@
 import React, { useState, useCallback, useEffect } from 'react';
-import './App.scss';
+import './First.scss';
 import { DragAndDrop } from '@progress/kendo-react-common';
 import { DropDownList } from '@progress/kendo-react-dropdowns';
-import { DroppableBox } from './components/droppable-box/DroppableBox';
-import { DraggableBox } from './components/draggable-box/DraggableBox';
-import { BoardDataLoader, RefreshButton } from './components/loaders';
-import { EpicHeader, SprintHeader } from './components/table-headers';
-import { getProjects, getBoards, getSprints, getEpics, getSprintIssues, getEpicIssues, moveIssuesToSprint, changeIssueEpic, rankIssues } from './api/jira';
-import { flagService } from './services/flagService';
+import { DroppableBox } from '../droppable-box/DroppableBox';
+import { DraggableBox } from '../draggable-box/DraggableBox';
+import { BoardDataLoader, RefreshButton } from '../loaders';
+import { EpicHeader, SprintHeader } from '../table-headers';
+import { getProjects, getBoards, getSprints, getEpics, getSprintIssues, getEpicIssues, moveIssuesToSprint, changeIssueEpic, rankIssues } from '../../api/jira';
+import { flagService } from '../../services/flagService';
 
-import type { BoxItem } from './interfaces/BoxItem';
+import type { BoxItem } from '../../interfaces/BoxItem';
 
 const First = () => {
     // State for horizontal boxes and vertical boxes (populated from API)
