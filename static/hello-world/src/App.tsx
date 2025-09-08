@@ -4,8 +4,8 @@ import Second from './components/second/Second';
 export default function App() {
 	return (
 		<div>
-            <Second />
-            {/* <First /> */}
+            {/* <Second /> */}
+            <First />
 		</div>
 	);
 }

@@ -67,7 +67,7 @@ const First = () => {
                 const response = await getProjects();
                 // If response is a Response object, parse as JSON
                 const data = typeof response.json === 'function' ? await response.json() : response;
-                console.log('Projects API response:', data);
+                
 
                 const projectsData = Array.isArray(data.values) ? data.values : [];
                 setProjects(
@@ -129,7 +129,7 @@ const First = () => {
         
         // Update epic if changed
         if (currentBox.groupId !== targetGroupId) {
-            console.log(`Moving issue ${issueId} from epic ${currentBox.groupId} to epic ${targetGroupId}`);
+            
             
             // Determine the epic key for the API call
             let epicKey = null;
@@ -142,7 +142,7 @@ const First = () => {
             apiCalls.push(
                 changeIssueEpic(issueId, epicKey)
                     .then(() => {
-                        console.log(`Successfully moved issue ${issueId} to epic ${epicKey || 'null'}`);
+                        
                         flagService.showJiraOperation(true, 'update-epic', `Issue successfully moved to ${epicKey ? 'epic' : 'no epic'}`);
                     })
                     .catch((error: any) => {
@@ -156,11 +156,11 @@ const First = () => {
         // Update sprint if changed
         if ((currentBox.swimlane ?? 0) !== targetSwimlane && sprints[targetSwimlane]) {
             const targetSprintId = sprints[targetSwimlane].id;
-            console.log(`Moving issue ${issueId} to sprint ${targetSprintId}`);
+                
             apiCalls.push(
                 moveIssuesToSprint(targetSprintId, [issueId])
                     .then(() => {
-                        console.log(`Successfully moved issue ${issueId} to sprint ${targetSprintId}`);
+                        
                         flagService.showJiraOperation(true, 'move-issue', 'Issue successfully moved to sprint');
                     })
                     .catch((error) => {
@@ -174,7 +174,7 @@ const First = () => {
         if (apiCalls.length > 0) {
             try {
                 await Promise.all(apiCalls);
-                console.log(`Successfully updated issue ${issueId} location`);
+                
                 // Don't show a general success message here as specific operations already show their own messages
             } catch (apiError) {
                 console.error('Jira API error:', apiError);
@@ -277,17 +277,17 @@ const First = () => {
 
             setLoading(prev => ({ ...prev, boardData: true }));
             try {
-                console.log('Loading Jira data for board:', selectedBoard.id);
+                
                 
                 // Get epics for the selected board
                 const epicsResponse = await getEpics(selectedBoard.id);
                 const epicsData = typeof epicsResponse.json === 'function' ? await epicsResponse.json() : epicsResponse;
-                console.log('Epics:', epicsData);
+                
                 
                 // Get sprints for the selected board
                 const sprintsResponse = await getSprints(selectedBoard.id);
                 const sprintsData = typeof sprintsResponse.json === 'function' ? await sprintsResponse.json() : sprintsResponse;
-                console.log('Sprints:', sprintsData);
+                
 
                 // Colors for epics
                 const epicColors = ['#f0f5ff', '#fcffe6', '#feffe8', '#f4ffb8', '#e6fffb', '#fff0f6', '#f9f0ff', '#e6f7ff'];
@@ -318,7 +318,7 @@ const First = () => {
                 // Set sprints for swimlane labels
                 setSprints(activeSprints);
 
-                console.log('Active sprints:', activeSprints);
+                
 
                 // Collect all issues
                 const allIssues: BoxItem[] = [];
@@ -598,7 +598,7 @@ const First = () => {
                 
                 try {
                     await changeIssueEpic(currentDraggedBoxId, epicKey);
-                    console.log(`Successfully moved issue ${currentDraggedBoxId} to epic ${epicKey || 'null'}`);
+                    
                 } catch (error) {
                     console.error(`Failed to move issue ${currentDraggedBoxId} to epic ${epicKey}:`, error);
                     throw error;
@@ -610,7 +610,7 @@ const First = () => {
                 if (targetSprintId) {
                     try {
                         await moveIssuesToSprint(targetSprintId, [currentDraggedBoxId]);
-                        console.log(`Successfully moved issue ${currentDraggedBoxId} to sprint ${targetSprintId}`);
+                        
                     } catch (error) {
                         console.error(`Failed to move issue ${currentDraggedBoxId} to sprint ${targetSprintId}:`, error);
                         throw error;
@@ -628,7 +628,7 @@ const First = () => {
                     rankBeforeIssue,
                     rankAfterIssue
                 });
-                console.log(`Ranked story ${currentDraggedBoxId} ${currentIndicator.position} ${targetStoryId}`);
+                
             } catch (rankError) {
                 console.error(`Failed to rank story ${currentDraggedBoxId}:`, rankError);
             }
@@ -663,7 +663,7 @@ const First = () => {
                 const draggedGroupId = currentDraggedBoxId.replace('horizontal-', '');
                 const targetPosition = parseInt(targetId.split('-')[2]);
                 
-                console.log(`Epic reordering: dragging ${draggedGroupId} to position ${targetPosition}`);
+                
                 
                 // Update UI immediately (optimistic update)
                 setHorizontalBoxes(prevBoxes => {
@@ -671,7 +671,7 @@ const First = () => {
                     const draggedBoxIndex = newBoxes.findIndex(box => box.id === draggedGroupId);
                     
                     if (draggedBoxIndex === -1) {
-                        console.log("Dragged epic not found:", draggedGroupId);
+                        
                         return prevBoxes;
                     }
                     
@@ -738,12 +738,7 @@ const First = () => {
                             rankBeforeIssue,
                             rankAfterIssue
                         });
-                        console.log(`Reordered epic ${epicKey} to position ${targetPosition} with ranking:`, {
-                            rankBeforeIssue,
-                            rankAfterIssue,
-                            totalEpics: horizontalBoxes.length,
-                            method: rankBeforeIssue ? 'rankBefore' : (rankAfterIssue ? 'rankAfter' : 'none')
-                        });
+                        
                         flagService.showJiraOperation(true, 'reorder-epic', `Epic successfully repositioned`);
                     }
                 } catch (apiError) {
@@ -774,7 +769,7 @@ const First = () => {
                         const draggedBoxIndex = newBoxes.findIndex(box => box.id === currentDraggedBoxId);
                         
                         if (draggedBoxIndex === -1) {
-                            console.log("Dragged box not found:", currentDraggedBoxId);
+                            
                             return prevBoxes;
                         }
                         
@@ -852,11 +847,7 @@ const First = () => {
                                     rankBeforeIssue,
                                     rankAfterIssue
                                 });
-                                console.log(`Updated rank for issue ${currentDraggedBoxId} at position ${position} with ranking:`, {
-                                    rankBeforeIssue,
-                                    rankAfterIssue,
-                                    method: rankBeforeIssue ? 'rankBefore' : (rankAfterIssue ? 'rankAfter' : 'none')
-                                });
+                                
                             }
                         } catch (rankError) {
                             console.error(`Failed to rank issue ${currentDraggedBoxId}:`, rankError);
@@ -890,7 +881,7 @@ const First = () => {
                         const draggedBoxIndex = newBoxes.findIndex(box => box.id === currentDraggedBoxId);
                         
                         if (draggedBoxIndex === -1) {
-                            console.log("Dragged box not found:", currentDraggedBoxId);
+                            
                             return prevBoxes;
                         }
                         
@@ -929,7 +920,7 @@ const First = () => {
             
             // Skip epic-to-epic direct swapping - only allow dropzone-based positioning
             if (currentDraggedBoxId.startsWith('horizontal-') && targetId.startsWith('horizontal-')) {
-                console.log('Direct epic-to-epic dragging is disabled. Use dropzones between epics for positioning.');
+                
                 return;
             }
             
@@ -949,7 +940,7 @@ const First = () => {
                         const targetBoxIndex = newBoxes.findIndex(box => box.id === targetId);
                         
                         if (draggedBoxIndex === -1 || targetBoxIndex === -1) {
-                            console.log("Invalid indices:", draggedBoxIndex, targetBoxIndex);
+                            
                             return prevBoxes;
                         }
                         
@@ -982,7 +973,7 @@ const First = () => {
                             rankBeforeIssue: targetId,
                             rankAfterIssue: null
                         });
-                        console.log(`Updated rank for issue ${currentDraggedBoxId} relative to ${targetId}`);
+                        
                     } catch (apiError) {
                         console.error('Jira API error for issue swap:', apiError);
                         // TODO: Implement rollback logic here if needed
@@ -1017,7 +1008,7 @@ const First = () => {
             finalPosition--;
         }
 
-        console.log(`Epic drop: dragging ${draggedEpicId} from position ${draggedEpicIndex} to position ${finalPosition} (${dragIndicator.position} ${epicId})`);
+    
 
         // Reset drag state
         setDraggedBoxId(null);
@@ -1074,11 +1065,7 @@ const First = () => {
                 rankAfterIssue
             });
 
-            console.log(`Reordered epic ${epicKey} to position ${finalPosition} with ranking:`, {
-                rankBeforeIssue,
-                rankAfterIssue,
-                method: rankBeforeIssue ? 'rankBefore' : (rankAfterIssue ? 'rankAfter' : 'none')
-            });
+            
             flagService.showJiraOperation(true, 'reorder-epic', `Epic successfully repositioned`);
 
         } catch (error) {
