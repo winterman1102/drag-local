@@ -263,6 +263,30 @@ const First = () => {
         }
     }, []);
 
+    // Generic function to map Jira issue to BoxItem
+    const mapJiraIssueToBoxItem = (
+        issue: any,
+        groupId: string,
+        swimlane: number,
+        getIssueColor: (status: string) => string,
+        index: number = 0
+    ): BoxItem => ({
+        id: issue.id || issue.key,
+        content: issue.fields?.summary || issue.key || `Issue ${index + 1}`,
+        issueKey: issue.key || issue.id,
+        summary: issue.fields?.summary || undefined,
+        issueType: issue.fields?.issuetype?.name || undefined,
+        issueTypeIconUrl: issue.fields?.issuetype?.iconUrl || undefined,
+        status: issue.fields?.status?.name || undefined,
+        fixVersion: issue.fields?.fixVersions?.[0]?.name || undefined,
+        priority: issue.fields?.priority?.name || undefined,
+        dueDate: issue.fields?.duedate ? new Date(issue.fields.duedate).toLocaleDateString() : undefined,
+        assignee: issue.fields?.assignee?.displayName || undefined,
+        color: getIssueColor(issue.fields?.status?.name),
+        groupId,
+        swimlane
+    });
+
     // Data loading function that can be called from useEffect and refresh button
     const loadJiraData = useCallback(async () => {
             if (!selectedBoard) {
@@ -337,30 +361,13 @@ const First = () => {
                         // Try to find epic from issue
                         let groupId = 'no-epic';
                         const epicKey = issue.fields?.parent?.key || issue.fields?.epic?.key;
-                        
                         if (epicKey) {
                             const foundEpic = epics.find((epic: any) => epic.key === epicKey || epic.id.toString() === epicKey);
                             if (foundEpic) {
                                 groupId = foundEpic.id.toString();
                             }
                         }
-
-                        allIssues.push({
-                            id: issue.id || issue.key,
-                            content: issue.fields?.summary || issue.key || `Issue ${index + 1}`,
-                            issueKey: issue.key || issue.id,
-                            summary: issue.fields?.summary || undefined,
-                            issueType: issue.fields?.issuetype?.name || undefined,
-                            issueTypeIconUrl: issue.fields?.issuetype?.iconUrl || undefined,
-                            status: issue.fields?.status?.name || undefined,
-                            fixVersion: issue.fields?.fixVersions?.[0]?.name || undefined,
-                            priority: issue.fields?.priority?.name || undefined,
-                            dueDate: issue.fields?.duedate ? new Date(issue.fields.duedate).toLocaleDateString() : undefined,
-                            assignee: issue.fields?.assignee?.displayName || undefined,
-                            color: getIssueColor(issue.fields?.status?.name),
-                            groupId: groupId,
-                            swimlane: issue.sprintIndex ?? 0
-                        });
+                        allIssues.push(mapJiraIssueToBoxItem(issue, groupId, issue.sprintIndex ?? 0, getIssueColor, index));
                     });
                 } else {
                     // Fallback: Get issues for each epic if no sprint issues found
@@ -379,23 +386,7 @@ const First = () => {
                                     const sprintIndex = activeSprints.findIndex((sprint: any) => sprint.id === issueSprintId);
                                     swimlane = sprintIndex >= 0 ? sprintIndex : 0;
                                 }
-
-                                allIssues.push({
-                                    id: issue.id || issue.key,
-                                    content: issue.fields?.summary || issue.key || `Issue ${index + 1}`,
-                                    issueKey: issue.key || issue.id,
-                                    summary: issue.fields?.summary || undefined,
-                                    issueType: issue.fields?.issuetype?.name || undefined,
-                                    issueTypeIconUrl: issue.fields?.issuetype?.iconUrl || undefined,
-                                    status: issue.fields?.status?.name || undefined,
-                                    fixVersion: issue.fields?.fixVersions?.[0]?.name || undefined,
-                                    priority: issue.fields?.priority?.name || undefined,
-                                    dueDate: issue.fields?.duedate ? new Date(issue.fields.duedate).toLocaleDateString() : undefined,
-                                    assignee: issue.fields?.assignee?.displayName || undefined,
-                                    color: getIssueColor(issue.fields?.status?.name),
-                                    groupId: epic.id.toString(),
-                                    swimlane: swimlane
-                                });
+                                allIssues.push(mapJiraIssueToBoxItem(issue, epic.id.toString(), swimlane, getIssueColor, index));
                             });
                         } catch (error) {
                             console.error(`Error fetching issues for epic ${epic.id}:`, error);
@@ -409,34 +400,16 @@ const First = () => {
                         const backlogResponse = await getSprintIssues('backlog');
                         const backlogData = typeof backlogResponse.json === 'function' ? await backlogResponse.json() : backlogResponse;
                         const backlogIssues = Array.isArray(backlogData.issues) ? backlogData.issues : [];
-                        
                         backlogIssues.forEach((issue: any, index: number) => {
                             let groupId = 'no-epic';
                             const epicKey = issue.fields?.parent?.key || issue.fields?.epic?.key;
-                            
                             if (epicKey) {
                                 const foundEpic = epics.find((epic: any) => epic.key === epicKey);
                                 if (foundEpic) {
                                     groupId = foundEpic.id.toString();
                                 }
                             }
-
-                            allIssues.push({
-                                id: issue.id || issue.key,
-                                content: issue.fields?.summary || issue.key || `Issue ${index + 1}`,
-                                issueKey: issue.key || issue.id,
-                                summary: issue.fields?.summary || undefined,
-                                issueType: issue.fields?.issuetype?.name || undefined,
-                                issueTypeIconUrl: issue.fields?.issuetype?.iconUrl || undefined,
-                                status: issue.fields?.status?.name || undefined,
-                                fixVersion: issue.fields?.fixVersions?.[0]?.name || undefined,
-                                priority: issue.fields?.priority?.name || undefined,
-                                dueDate: issue.fields?.duedate ? new Date(issue.fields.duedate).toLocaleDateString() : undefined,
-                                assignee: issue.fields?.assignee?.displayName || undefined,
-                                color: getIssueColor(issue.fields?.status?.name),
-                                groupId: groupId,
-                                swimlane: 0 // Default to swimlane 0 for backlog items
-                            });
+                            allIssues.push(mapJiraIssueToBoxItem(issue, groupId, 0, getIssueColor, index));
                         });
                     } catch (error) {
                         console.error('Error fetching backlog issues:', error);
@@ -1172,13 +1145,15 @@ const First = () => {
                                     >
                                         <div className="epic-header-position">
                                             <DraggableBox
-                                                id={group.id}
-                                                content={`${group.content}`}
-                                                issueKey={group.epicKey || group.key || 'EPIC'}
-                                                issueType={group.issueType}
-                                                issueTypeIconUrl={group.issueTypeIconUrl}
-                                                onDragStart={() => handleDragStart(`horizontal-${group.id}`)}
-                                                onDragEnd={handleDragEnd}
+                                                {...{
+                                                    id: group.id,
+                                                    content: `${group.content}`,
+                                                    issueKey: group.epicKey || group.key || 'EPIC',
+                                                    issueType: group.issueType,
+                                                    issueTypeIconUrl: group.issueTypeIconUrl,
+                                                    onDragStart: () => handleDragStart(`horizontal-${group.id}`),
+                                                    onDragEnd: handleDragEnd
+                                                }}
                                             />
                                         </div>
                                     </DroppableBox>
@@ -1239,18 +1214,20 @@ const First = () => {
                                                                             onMouseLeave={handleStoryMouseLeave(box.id)}
                                                                         >
                                                                             <DraggableBox
-                                                                                id={box.id}
-                                                                                summary={box.content}
-                                                                                issueKey={box.issueKey}
-                                                                                dueDate={box.dueDate}
-                                                                                assignee={box.assignee}
-                                                                                issueType={box.issueType}
-                                                                                issueTypeIconUrl={box.issueTypeIconUrl}
-                                                                                status={box.status}
-                                                                                fixVersion={box.fixVersion}
-                                                                                priority={box.priority}
-                                                                                onDragStart={() => handleDragStart(box.id)}
-                                                                                onDragEnd={handleDragEnd}
+                                                                                {...{
+                                                                                    id: box.id,
+                                                                                    summary: box.content,
+                                                                                    issueKey: box.issueKey,
+                                                                                    dueDate: box.dueDate,
+                                                                                    assignee: box.assignee,
+                                                                                    issueType: box.issueType,
+                                                                                    issueTypeIconUrl: box.issueTypeIconUrl,
+                                                                                    status: box.status,
+                                                                                    fixVersion: box.fixVersion,
+                                                                                    priority: box.priority,
+                                                                                    onDragStart: () => handleDragStart(box.id),
+                                                                                    onDragEnd: handleDragEnd
+                                                                                }}
                                                                             />
                                                                         </div>
                                                                     </DroppableBox>

@@ -19,4 +19,11 @@ function removeUseClient() {
 export default defineConfig({
   plugins: [removeUseClient(), react()],
   base: '',
+  css: {
+    preprocessorOptions: {
+      scss: {
+        api: 'modern-compiler' // or "modern"
+      }
+    }
+  }
 })
