@@ -120,9 +120,6 @@ const First = () => {
         fetchBoards();
     }, [selectedProject]);
 
-    // Get available boards (now they're all available since they're filtered by project)
-    const availableBoards = boards;
-
     // Helper function to update epic and sprint via Jira API
     const updateJiraIssueLocation = useCallback(async (issueId: string, currentBox: BoxItem, targetGroupId: string, targetSwimlane: number) => {
         const apiCalls = [];
@@ -277,17 +274,13 @@ const First = () => {
 
             setLoading(prev => ({ ...prev, boardData: true }));
             try {
-                
-                
                 // Get epics for the selected board
                 const epicsResponse = await getEpics(selectedBoard.id);
                 const epicsData = typeof epicsResponse.json === 'function' ? await epicsResponse.json() : epicsResponse;
                 
-                
                 // Get sprints for the selected board
                 const sprintsResponse = await getSprints(selectedBoard.id);
                 const sprintsData = typeof sprintsResponse.json === 'function' ? await sprintsResponse.json() : sprintsResponse;
-                
 
                 // Colors for epics
                 const epicColors = ['#f0f5ff', '#fcffe6', '#feffe8', '#f4ffb8', '#e6fffb', '#fff0f6', '#f9f0ff', '#e6f7ff'];
@@ -317,8 +310,6 @@ const First = () => {
 
                 // Set sprints for swimlane labels
                 setSprints(activeSprints);
-
-                
 
                 // Collect all issues
                 const allIssues: BoxItem[] = [];
@@ -671,7 +662,6 @@ const First = () => {
                     const draggedBoxIndex = newBoxes.findIndex(box => box.id === draggedGroupId);
                     
                     if (draggedBoxIndex === -1) {
-                        
                         return prevBoxes;
                     }
                     
@@ -1109,7 +1099,7 @@ const First = () => {
                     </label>
                     <div className="board-dropdown-row">
                         <DropDownList
-                            data={availableBoards}
+                            data={boards}
                             textField="name"
                             dataItemKey="id"
                             value={selectedBoard}
