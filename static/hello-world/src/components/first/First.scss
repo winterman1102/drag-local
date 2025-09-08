@@ -6,7 +6,7 @@
   justify-content: center;
   border: 1px solid #f0f0f0;
   border-radius: 8px;
-  /* background-color set inline for dynamic color */
+  background-color: var(--epic-color, #f0f0f0);
   box-shadow: 0 2px 8px rgba(0,0,0,0.05);
   position: relative;
 }
@@ -74,4 +74,73 @@
   display: flex;
   flex-direction: row;
   gap: 1px;
+}
+
+// Project and board selection styles
+.dropdown-container {
+  width: 200px;
+}
+
+// Board overflow container
+.board-overflow-container {
+  overflow-x: auto;
+  padding-bottom: 20px;
+}
+
+// Swimlane column container
+.swimlane-column {
+  min-width: 220px;
+  width: 220px;
+  border: 1px solid #f0f0f0;
+  border-radius: 8px;
+  background-color: var(--epic-color, #f0f0f0);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+  display: flex;
+  flex-direction: column;
+}
+
+// Column items container
+.column-items-container {
+  display: flex;
+  flex-direction: column;
+  gap: 0px;
+  width: 100%;
+  min-height: auto;
+  
+  &.empty-column {
+    min-height: 200px;
+  }
+}
+
+// Story drag indicator
+.story-drag-indicator {
+  height: 3px;
+  width: 100%;
+  background-color: #1890ff;
+  border-radius: 1px;
+  box-shadow: 0 0 8px rgba(24, 144, 255, 0.5);
+  transition: all 0.15s ease-in-out;
+  margin: 2px 0;
+}
+
+// Story container
+.story-container {
+  width: 100%;
+  min-height: 60px;
+}
+
+// Empty column placeholder
+.empty-column-placeholder {
+  height: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 200px;
+  border-radius: 8px;
+  transition: all 0.2s ease;
+}
+
+// Epic header position styling
+.epic-header-position {
+  position: relative;
 }

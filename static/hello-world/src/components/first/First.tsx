@@ -1099,7 +1099,7 @@ const First = () => {
                             name: loading.projects ? "Loading projects..." : "Choose a project..." 
                         }}
                         disabled={loading.projects}
-                        style={{ width: '200px' }}
+                        className="dropdown-container"
                     />
                 </div>
                 
@@ -1120,7 +1120,7 @@ const First = () => {
                                     selectedProject ? "Choose a board..." : "Select a project first" 
                             }}
                             disabled={!selectedProject || loading.boards}
-                            style={{ width: '200px' }}
+                            className="dropdown-container"
                         />
                         {selectedBoard && (
                             <RefreshButton
@@ -1144,7 +1144,7 @@ const First = () => {
             
             {selectedProject && selectedBoard && !loading.boardData && (
             <DragAndDrop>
-                <div style={{ overflowX: 'auto', paddingBottom: '20px' }}>
+                <div className="board-overflow-container">
                     {/* Epic Headers */}
                     <EpicHeader 
                         selectedProject={selectedProject} 
@@ -1173,14 +1173,14 @@ const First = () => {
                                     onMouseMove={(e) => handleEpicMouseMove(e, group.id)}
                                     onMouseLeave={handleEpicMouseLeave(group.id)}
                                     className="epic-header-box"
-                                    style={{ backgroundColor: `${group.color}20` }}
+                                    style={{ '--epic-color': `${group.color}20` } as React.CSSProperties}
                                 >
                                     <DroppableBox 
                                         id={`horizontal-${group.id}`}
                                         selected={false}
                                         onDrop={() => handleEpicDrop(group.id)}
                                     >
-                                        <div style={{ position: 'relative' }}>
+                                        <div className="epic-header-position">
                                             <DraggableBox
                                                 id={group.id}
                                                 content={`${group.content}`}
@@ -1221,43 +1221,20 @@ const First = () => {
                                     const groupBoxes = boxes.filter(box => box.groupId === group.id);
                                     const swimlaneBoxes = groupBoxes.filter(box => (box.swimlane ?? 0) === sprintIndex);
                                     return (
-                                        <div key={`swimlane${sprintIndex}-column-${group.id}`} style={{
-                                            minWidth: '220px',
-                                            width: '220px',
-                                            border: '1px solid #f0f0f0',
-                                            borderRadius: '8px',
-                                            backgroundColor: `${group.color}20`,
-                                            boxShadow: '0 2px 8px rgba(0,0,0,0.05)',
-                                            display: 'flex',
-                                            flexDirection: 'column'
-                                        }}>
+                                        <div key={`swimlane${sprintIndex}-column-${group.id}`} className="swimlane-column" style={{ '--epic-color': `${group.color}20` } as React.CSSProperties}>
                                             <DroppableBox 
                                                 id={`column-${group.id}-swimlane-${sprintIndex}`}
                                                 selected={false}
                                                 onDrop={handleDrop}
                                             >
-                                                <div style={{ 
-                                                    display: 'flex', 
-                                                    flexDirection: 'column', 
-                                                    gap: '0px',
-                                                    width: '100%',
-                                                    minHeight: swimlaneBoxes.length ? 'auto' : '200px'
-                                                }}>
+                                                <div className={`column-items-container ${swimlaneBoxes.length === 0 ? 'empty-column' : ''}`}>
                                                     {swimlaneBoxes.length > 0 ? (
                                                         <React.Fragment key={`group-${group.id}-swimlane${sprintIndex}-items`}>
                                                             {swimlaneBoxes.map((box) => (
                                                                 <React.Fragment key={box.id}>
                                                                     {/* Show before indicator */}
                                                                     {storyDragIndicator?.storyId === box.id && storyDragIndicator?.position === 'before' && (
-                                                                        <div style={{
-                                                                            height: '3px',
-                                                                            width: '100%',
-                                                                            backgroundColor: '#1890ff',
-                                                                            borderRadius: '1px',
-                                                                            boxShadow: '0 0 8px rgba(24, 144, 255, 0.5)',
-                                                                            transition: 'all 0.15s ease-in-out',
-                                                                            margin: '2px 0'
-                                                                        }} />
+                                                                        <div className="story-drag-indicator" />
                                                                     )}
                                                                     
                                                                     <DroppableBox
@@ -1267,10 +1244,7 @@ const First = () => {
                                                                         onDrop={handleStoryDrop}
                                                                     >
                                                                         <div 
-                                                                            style={{ 
-                                                                                width: '100%',
-                                                                                minHeight: '60px'
-                                                                            }}
+                                                                            className="story-container"
                                                                             onMouseMove={(e) => handleStoryMouseMove(e, box.id)}
                                                                             onMouseLeave={handleStoryMouseLeave(box.id)}
                                                                         >
@@ -1293,29 +1267,13 @@ const First = () => {
                                                                     
                                                                     {/* Show after indicator */}
                                                                     {storyDragIndicator?.storyId === box.id && storyDragIndicator?.position === 'after' && (
-                                                                        <div style={{
-                                                                            height: '3px',
-                                                                            width: '100%',
-                                                                            backgroundColor: '#1890ff',
-                                                                            borderRadius: '1px',
-                                                                            boxShadow: '0 0 8px rgba(24, 144, 255, 0.5)',
-                                                                            transition: 'all 0.15s ease-in-out',
-                                                                            margin: '2px 0'
-                                                                        }} />
+                                                                        <div className="story-drag-indicator" />
                                                                     )}
                                                                 </React.Fragment>
                                                             ))}
                                                         </React.Fragment>
                                                     ) : (
-                                                        <div style={{ 
-                                                            height: '100%', 
-                                                            display: 'flex', 
-                                                            justifyContent: 'center', 
-                                                            alignItems: 'center', 
-                                                            minHeight: '200px',
-                                                            borderRadius: '8px',
-                                                            transition: 'all 0.2s ease'
-                                                        }}>
+                                                        <div className="empty-column-placeholder">
                                                         </div>
                                                     )}
                                                 </div>
