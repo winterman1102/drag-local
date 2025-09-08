@@ -3,10 +3,15 @@ import { Button, ButtonHandle } from '@progress/kendo-react-buttons';
 import { useDraggable, Icon, NormalizedDragEvent } from '@progress/kendo-react-common';
 
 interface DraggableButtonProps {
+    id?: string;
+    label?: string;
+    color?: string;
+    fullWidth?: boolean;
     [key: string]: any;
 }
 
 export const DraggableButton = (props: DraggableButtonProps) => {
+    const { id, label, color = 'primary', fullWidth = false, ...otherProps } = props;
     const [pressed, setPressed] = useState<boolean>(false);
     const [dragged, setDragged] = useState<boolean>(false);
     const [initial, setInitial] = useState<{ x: number; y: number } | null>(null);
@@ -19,7 +24,12 @@ export const DraggableButton = (props: DraggableButtonProps) => {
     const handleDragStart = useCallback((event: NormalizedDragEvent) => {
         setDragged(true);
         setInitial({ x: event.clientX, y: event.clientY });
-    }, []);
+        
+        // Store the dragged ID in a data attribute or global state
+        if (button.current?.element && id) {
+            button.current.element.setAttribute('data-dragging-id', id);
+        }
+    }, [id]);
 
     const handleDrag = useCallback(
         (event: NormalizedDragEvent) => {
@@ -41,6 +51,9 @@ export const DraggableButton = (props: DraggableButtonProps) => {
 
         button.current.element.style.transition = 'transform .3s ease-in-out';
         button.current.element.style.transform = '';
+        
+        // Clean up the dragging ID
+        button.current.element.removeAttribute('data-dragging-id');
 
         setDragged(false);
         setInitial(null);
@@ -59,9 +72,20 @@ export const DraggableButton = (props: DraggableButtonProps) => {
     });
 
     return (
-        <Button {...props} style={{ zIndex: 10, position: 'absolute' }} ref={button} themeColor={'primary'}>
+        <Button 
+            {...otherProps} 
+            style={{ 
+                position: fullWidth ? 'static' : 'absolute',
+                width: fullWidth ? '100%' : 'auto',
+                height: fullWidth ? '100%' : 'auto',
+                zIndex: dragged ? 1000 : 10
+            }} 
+            ref={button} 
+            themeColor={color as any}
+            data-drag-id={id}
+        >
             <Icon name="move" size="medium" />
-            {pressed ? (dragged ? 'Drop Me!' : 'Drag Me!') : 'Press Me!'}
+            {label || (pressed ? (dragged ? 'Drop Me!' : 'Drag Me!') : 'Press Me!')}
         </Button>
     );
 };

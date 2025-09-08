@@ -6,9 +6,11 @@ interface DroppableBoxProps {
     selected: boolean;
     id: string;
     onDrop: (id: string) => void;
+    index?: number;
 }
 
 export const DroppableBox = (props: DroppableBoxProps) => {
+    const { children, selected, onDrop } = props;
     const element = useRef<HTMLDivElement>(null);
     const [isInside, setIsInside] = useState(false);
 
@@ -21,8 +23,15 @@ export const DroppableBox = (props: DroppableBoxProps) => {
     }, []);
 
     const handleDrop = useCallback(() => {
-        props.onDrop(props.id);
-    }, [props.onDrop, props.id]);
+        // Find the element that's currently being dragged
+        const draggedElement = document.querySelector('[data-dragging-id]') as HTMLElement;
+        if (draggedElement) {
+            const draggedId = draggedElement.getAttribute('data-dragging-id');
+            if (draggedId) {
+                onDrop(draggedId);
+            }
+        }
+    }, [onDrop]);
 
     useDroppable(element, {
         onDragEnter: handleDragEnter,
@@ -44,11 +53,11 @@ export const DroppableBox = (props: DroppableBoxProps) => {
                 borderWidth: '3px',
                 borderStyle: 'solid',
                 borderRadius: '5px',
-                borderColor: !props.selected && isInside ? 'orange' : 'lightgray',
+                borderColor: !selected && isInside ? 'orange' : 'lightgray',
                 transition: 'border-color .2s ease-in-out'
             }}
         >
-            {props.children || 'Drop Here'}
+            {children || 'Drop Here'}
         </div>
     );
 };
